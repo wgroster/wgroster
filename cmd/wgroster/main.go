@@ -50,7 +50,7 @@ func main() {
 		log.Fatalf("config: %v", err)
 	}
 
-	pool, err := ipam.New(cfg.VPNCIDR)
+	pool, err := ipam.New(cfg.VPNCIDR...)
 	if err != nil {
 		log.Fatalf("ipam: %v", err)
 	}

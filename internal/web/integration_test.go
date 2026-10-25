@@ -37,8 +37,8 @@ func testServer(t *testing.T) (*Server, http.Handler, []*http.Cookie, string) {
 	}
 	t.Cleanup(func() { st.Close() })
 
-	cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: "10.0.0.0/16", BaseURL: "http://x"}
-	pool, _ := ipam.New(cfg.VPNCIDR)
+	cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"}, BaseURL: "http://x"}
+	pool, _ := ipam.New(cfg.VPNCIDR...)
 	srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
 	if err != nil {
 		t.Fatal(err)
@@ -201,8 +201,8 @@ func TestLocalAdminLogin(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			st, _ := store.Open(t.TempDir() + "/test.db")
 			defer st.Close()
-			cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: "10.0.0.0/16", LocalAdmin: c.la}
-			pool, _ := ipam.New(cfg.VPNCIDR)
+			cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"}, LocalAdmin: c.la}
+			pool, _ := ipam.New(cfg.VPNCIDR...)
 			srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
 			if err != nil {
 				t.Fatal(err)
@@ -311,8 +311,8 @@ func TestMetricsAndSecurityHeaders(t *testing.T) {
 func TestMetricsTokenProtection(t *testing.T) {
 	st, _ := store.Open(t.TempDir() + "/test.db")
 	defer st.Close()
-	cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: "10.0.0.0/16", MetricsToken: "s3cret"}
-	pool, _ := ipam.New(cfg.VPNCIDR)
+	cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"}, MetricsToken: "s3cret"}
+	pool, _ := ipam.New(cfg.VPNCIDR...)
 	srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
 	if err != nil {
 		t.Fatal(err)
@@ -387,10 +387,10 @@ func TestChangePassword(t *testing.T) {
 	st, _ := store.Open(t.TempDir() + "/test.db")
 	defer st.Close()
 	cfg := &config.Config{
-		SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: "10.0.0.0/16",
+		SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"},
 		LocalAdmin: config.LocalAdmin{Username: "admin", PasswordHash: string(hash)},
 	}
-	pool, _ := ipam.New(cfg.VPNCIDR)
+	pool, _ := ipam.New(cfg.VPNCIDR...)
 	srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
 	if err != nil {
 		t.Fatal(err)
@@ -437,8 +437,8 @@ func TestAlertsWebhook(t *testing.T) {
 
 	st, _ := store.Open(t.TempDir() + "/test.db")
 	defer st.Close()
-	cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: "10.0.0.0/16", AlertWebhookURL: ws.URL}
-	pool, _ := ipam.New(cfg.VPNCIDR)
+	cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"}, AlertWebhookURL: ws.URL}
+	pool, _ := ipam.New(cfg.VPNCIDR...)
 	srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
 	if err != nil {
 		t.Fatal(err)
@@ -525,10 +525,10 @@ func TestSelfEnroll(t *testing.T) {
 	st, _ := store.Open(t.TempDir() + "/test.db")
 	defer st.Close()
 	cfg := &config.Config{
-		SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: "10.0.0.0/16",
+		SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"},
 		SelfEnroll: true, SelfEnrollEndpoint: "paris", MaxPendingPerUser: 1,
 	}
-	pool, _ := ipam.New(cfg.VPNCIDR)
+	pool, _ := ipam.New(cfg.VPNCIDR...)
 	srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
 	if err != nil {
 		t.Fatal(err)

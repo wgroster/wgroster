@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if c.Listen != ":8080" || c.VPNCIDR != "10.0.0.0/16" {
+	if c.Listen != ":8080" || len(c.VPNCIDR) != 1 || c.VPNCIDR[0] != "10.0.0.0/16" {
 		t.Errorf("defaults not applied: listen %q, vpn_cidr %q", c.Listen, c.VPNCIDR)
 	}
 	if c.LDAP.MemberAttr != "memberUid" || c.LDAP.PhotoAttr != "jpegPhoto" {
@@ -50,6 +51,23 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if c.MaxPendingPerUser != 5 {
 		t.Errorf("max_pending_per_user default = %d, want 5", c.MaxPendingPerUser)
+	}
+}
+
+// vpn_cidr accepts a single string (the historical form) or a list.
+func TestLoadVPNCIDR(t *testing.T) {
+	for yaml, want := range map[string][]string{
+		"vpn_cidr: \"10.1.0.0/16\"\n":                    {"10.1.0.0/16"},
+		"vpn_cidr: [\"10.1.0.0/16\", \"10.2.0.0/24\"]\n": {"10.1.0.0/16", "10.2.0.0/24"},
+		"vpn_cidr:\n  - 10.1.0.0/16\n  - fd00::/64\n":    {"10.1.0.0/16", "fd00::/64"},
+	} {
+		c, err := load(t, minimal+yaml)
+		if err != nil {
+			t.Fatalf("Load(%q): %v", yaml, err)
+		}
+		if !slices.Equal(c.VPNCIDR, want) {
+			t.Errorf("%q: got %v, want %v", yaml, c.VPNCIDR, want)
+		}
 	}
 }
 
@@ -96,6 +114,21 @@ func TestLoadRejects(t *testing.T) {
 			name: "empty vpn_cidr",
 			yaml: minimal + "vpn_cidr: \"\"\n",
 			want: "vpn_cidr is required",
+		},
+		{
+			name: "empty vpn_cidr list",
+			yaml: minimal + "vpn_cidr: []\n",
+			want: "vpn_cidr is required",
+		},
+		{
+			name: "empty vpn_cidr entry",
+			yaml: minimal + "vpn_cidr: [\"10.0.0.0/16\", \"\"]\n",
+			want: "vpn_cidr entries must not be empty",
+		},
+		{
+			name: "vpn_cidr mapping",
+			yaml: minimal + "vpn_cidr:\n  a: 10.0.0.0/16\n",
+			want: "expected a CIDR string or a list of CIDRs",
 		},
 		{
 			name: "unparseable session_ttl",

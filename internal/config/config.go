@@ -19,6 +19,36 @@ const defaultMaxPendingPerUser = 5
 // operator-supplied session_key. Sessions are HMAC-signed with it.
 const minSessionKeyLen = 32
 
+// CIDRList is a list of CIDRs that may be written in YAML either as a single
+// string or as a sequence of strings.
+type CIDRList []string
+
+// UnmarshalYAML accepts a scalar ("10.0.0.0/16") or a sequence of scalars.
+func (l *CIDRList) UnmarshalYAML(value *yaml.Node) error {
+	switch value.Kind {
+	case yaml.ScalarNode:
+		var s string
+		if err := value.Decode(&s); err != nil {
+			return err
+		}
+		if s == "" {
+			*l = nil
+		} else {
+			*l = CIDRList{s}
+		}
+		return nil
+	case yaml.SequenceNode:
+		var s []string
+		if err := value.Decode(&s); err != nil {
+			return err
+		}
+		*l = s
+		return nil
+	default:
+		return fmt.Errorf("line %d: expected a CIDR string or a list of CIDRs", value.Line)
+	}
+}
+
 // Config holds the full application configuration.
 type Config struct {
 	// Listen is the HTTP listen address, e.g. ":8080".
@@ -42,8 +72,9 @@ type Config struct {
 	SessionMaxLifetime time.Duration `yaml:"-"`
 	// Database is the path to the SQLite file.
 	Database string `yaml:"database"`
-	// VPNCIDR is the global client address pool, e.g. "10.0.0.0/16".
-	VPNCIDR string `yaml:"vpn_cidr"`
+	// VPNCIDR is the global client address pool, e.g. "10.0.0.0/16". It may
+	// also be a list of non-overlapping ranges, allocated in order.
+	VPNCIDR CIDRList `yaml:"vpn_cidr"`
 	// MetricsToken, when set, lets Prometheus scrape /metrics with a matching
 	// bearer token. /metrics is never public: without a token only an
 	// authenticated admin session may read it.
@@ -186,7 +217,7 @@ func Load(path string) (*Config, error) {
 	c := &Config{
 		Listen:   ":8080",
 		Database: "/data/wgroster.db",
-		VPNCIDR:  "10.0.0.0/16",
+		VPNCIDR:  CIDRList{"10.0.0.0/16"},
 		LDAP: LDAP{
 			MemberAttr: "memberUid",
 			PhotoAttr:  "jpegPhoto",
@@ -222,8 +253,13 @@ func Load(path string) (*Config, error) {
 		fmt.Fprintln(os.Stderr, "WARN: cookie_secure is false; session cookies are sent over plain HTTP and can be captured. Enable it behind HTTPS.")
 	}
 
-	if c.VPNCIDR == "" {
+	if len(c.VPNCIDR) == 0 {
 		return nil, fmt.Errorf("vpn_cidr is required")
+	}
+	for _, cidr := range c.VPNCIDR {
+		if strings.TrimSpace(cidr) == "" {
+			return nil, fmt.Errorf("vpn_cidr entries must not be empty")
+		}
 	}
 
 	c.SessionTTL = 12 * time.Hour

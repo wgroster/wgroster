@@ -32,6 +32,9 @@ trusted_proxy: false
 database: "/data/wgroster.db"
 
 # Global client address pool. Each machine gets one unique IP from this range.
+# A list of non-overlapping ranges is also accepted; new addresses are taken
+# from the first range until it is full, then from the next one:
+# vpn_cidr: ["10.0.0.0/16", "10.8.0.0/24"]
 vpn_cidr: "10.0.0.0/16"
 
 # Optional bearer token protecting the Prometheus /metrics endpoint. When set,

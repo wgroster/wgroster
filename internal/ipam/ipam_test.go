@@ -59,3 +59,63 @@ func TestValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestNewMultiple(t *testing.T) {
+	p, err := New("10.0.0.0/24", "192.168.5.0/28")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.CIDR(); got != "10.0.0.0/24, 192.168.5.0/28" {
+		t.Errorf("CIDR() = %q", got)
+	}
+	if _, err := New(); err == nil {
+		t.Error("New() with no CIDR: expected an error")
+	}
+	if _, err := New("10.0.0.0/16", "10.0.4.0/24"); err == nil {
+		t.Error("overlapping prefixes: expected an error")
+	}
+	if _, err := New("10.0.0.0/24", "bogus"); err == nil {
+		t.Error("invalid prefix: expected an error")
+	}
+}
+
+// Allocation fills the first prefix before moving to the next one, skipping
+// the network and broadcast addresses of each.
+func TestNextFreeMultiple(t *testing.T) {
+	p, _ := New("10.0.0.0/30", "192.168.5.0/30")
+	got, err := p.NextFree([]string{"10.0.0.1"})
+	if err != nil || got != "10.0.0.2" {
+		t.Fatalf("got %q, %v; want 10.0.0.2", got, err)
+	}
+	got, err = p.NextFree([]string{"10.0.0.1", "10.0.0.2"})
+	if err != nil || got != "192.168.5.1" {
+		t.Fatalf("got %q, %v; want 192.168.5.1", got, err)
+	}
+	if _, err := p.NextFree([]string{"10.0.0.1", "10.0.0.2", "192.168.5.1", "192.168.5.2"}); err == nil {
+		t.Error("expected pool exhausted")
+	}
+}
+
+func TestValidateMultiple(t *testing.T) {
+	p, _ := New("10.0.0.0/24", "192.168.5.0/24")
+	cases := []struct {
+		addr     string
+		ok       bool
+		contains bool
+	}{
+		{"10.0.0.5", true, true},
+		{"192.168.5.5", true, true},
+		{"192.168.5.0", false, true},   // network address of the second prefix
+		{"192.168.5.255", false, true}, // broadcast address of the second prefix
+		{"192.168.6.1", false, false},  // outside every prefix
+	}
+	for _, c := range cases {
+		err := p.Validate(c.addr, nil)
+		if (err == nil) != c.ok {
+			t.Errorf("Validate(%q) error=%v, want ok=%v", c.addr, err, c.ok)
+		}
+		if p.Contains(c.addr) != c.contains {
+			t.Errorf("Contains(%q) = %v", c.addr, p.Contains(c.addr))
+		}
+	}
+}

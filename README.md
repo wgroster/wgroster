@@ -138,7 +138,7 @@ No LDAP, no WireGuard install required to try the flow.
 ## How it works
 
 Each machine has a **single** WireGuard interface (one `Address` from the global
-`vpn_cidr` pool) and one `[Peer]` block per linked endpoint. Client IPs are
+`vpn_cidr` pool, which may span several ranges) and one `[Peer]` block per linked endpoint. Client IPs are
 globally unique across all sites; each endpoint declares the networks reachable
 behind it via its `AllowedIPs`.
 
@@ -173,7 +173,8 @@ delivery or a database other than SQLite.
 
 Copy `config.example.yaml` to `config.yaml` and adjust it. Key fields:
 
-- `vpn_cidr` — global client address pool (e.g. `10.0.0.0/16`).
+- `vpn_cidr` — global client address pool (e.g. `10.0.0.0/16`), or a list of
+  non-overlapping ranges (`["10.0.0.0/16", "10.8.0.0/24"]`) filled in order.
 - `ldap.*` — OpenLDAP URL, bind DN pattern, admin group, name attribute, photo
   attribute (`photo_attr`, default `jpegPhoto`), optional service account.
 - `session_key` — secret for signing cookies (`openssl rand -hex 32`), or the
