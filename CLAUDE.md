@@ -35,7 +35,7 @@ regenerate it (otherwise new classes have no styles):
 ```sh
 # One-off: grab the standalone CLI (no node/npm needed, nothing to commit).
 curl -fsSL -o /tmp/tailwindcss \
-  https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.3/tailwindcss-macos-arm64
+  https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-macos-arm64
 chmod +x /tmp/tailwindcss
 
 /tmp/tailwindcss -i tailwind.input.css -o internal/web/static/app.css --minify
