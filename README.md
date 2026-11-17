@@ -453,13 +453,27 @@ of `database:`.
 
 ## Development
 
-The Tailwind CSS is prebuilt at `internal/web/static/app.css` (dark mode = the
-`class` strategy). Regenerate it after changing template classes with the
-standalone Tailwind CLI:
+The CSS is built with Tailwind **v4** and committed prebuilt at
+`internal/web/static/app.css`, so neither building nor running the portal needs
+Node. Regenerate it after changing any template's classes, otherwise the new
+classes have no styles. The standalone CLI is enough:
 
 ```sh
-tailwindcss -i tailwind.input.css -o internal/web/static/app.css --minify
+# One-off download; swap macos-arm64 for your platform (linux-x64, …).
+curl -fsSL -o /tmp/tailwindcss \
+  https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-macos-arm64
+chmod +x /tmp/tailwindcss
+
+/tmp/tailwindcss -i tailwind.input.css -o internal/web/static/app.css --minify
 ```
+
+Configuration is CSS-first in `tailwind.input.css` — there is no
+`tailwind.config.js`. Dark mode is a `@custom-variant dark` keyed on the `dark`
+class (v4's replacement for v3's `darkMode: "class"`), and `source(none)` plus
+an explicit `@source` limits content scanning to the templates.
+`npx @tailwindcss/cli` does not work here: v4 resolves `@import "tailwindcss"`
+from the input file's directory and would need a `node_modules` at the repo
+root.
 
 Run the checks: `gofmt -l . && go vet ./... && go test ./...`.
 
