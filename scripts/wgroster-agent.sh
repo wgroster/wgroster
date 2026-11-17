@@ -46,12 +46,24 @@ if [ "$WG_RECONCILE" = "1" ]; then
     curl -fsS --retry 3 --retry-connrefused --retry-delay 5 --max-time 30 \
         -H "$auth" "$api/expected-peers?format=wg" > "$peers"
 
-    # An empty answer would make syncconf remove every peer on the hub. A hub
-    # with no expected peers at all is not worth that risk: treat it as a
-    # truncated response and leave the interface untouched.
-    if [ -s "$peers" ]; then
-        wg syncconf "$WG_IFACE" "$peers"
-    else
-        echo "wgroster-agent: empty peer list, leaving $WG_IFACE untouched" >&2
+    # syncconf removes every peer that is not listed, so a response cut short
+    # (an empty body, a proxy error page served with 200, a dropped connection)
+    # must never reach it. The portal ends the list with a trailer carrying the
+    # peer count: apply the file only when the trailer is there and matches the
+    # [Peer] sections actually received. That also lets a list that is really
+    # empty through, so removing the last machine of a hub takes effect.
+    expected="$(tail -n 1 "$peers" |
+        sed -n 's/^# end of wgroster peer list: \([0-9][0-9]*\) peer(s)$/\1/p')"
+    if [ -z "$expected" ]; then
+        echo "wgroster-agent: peer list has no end marker (truncated response," \
+            "or a portal older than this agent); leaving $WG_IFACE untouched" >&2
+        exit 1
     fi
+    received="$(grep -c '^\[Peer\]$' "$peers" || true)"
+    if [ "$received" != "$expected" ]; then
+        echo "wgroster-agent: peer list announces $expected peer(s) but holds" \
+            "$received; leaving $WG_IFACE untouched" >&2
+        exit 1
+    fi
+    wg syncconf "$WG_IFACE" "$peers"
 fi

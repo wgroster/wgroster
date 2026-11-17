@@ -85,6 +85,11 @@ type expectedPeer struct {
 	AllowedIPs string `json:"allowed_ips"`
 }
 
+// expectedPeersTrailer starts the last line of the format=wg peer list. It is
+// part of the agent protocol (scripts/wgroster-agent.sh matches it): change
+// both together.
+const expectedPeersTrailer = "# end of wgroster peer list: "
+
 func (s *Server) handleExpectedPeers(w http.ResponseWriter, r *http.Request) {
 	e, ok := s.authEndpoint(w, r)
 	if !ok {
@@ -118,6 +123,11 @@ func (s *Server) handleExpectedPeers(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(&b, "[Peer]\n# %s (%s)\nPublicKey = %s\nAllowedIPs = %s\n\n",
 				wg.SanitizeComment(p.Name), wg.SanitizeComment(p.Owner), p.PublicKey, p.AllowedIPs)
 		}
+		// Always-present trailer with the peer count, so a consumer can tell a
+		// list that is meant to be empty from one cut short by a proxy or a
+		// dropped connection: the agent only runs "wg syncconf", which removes
+		// every peer not listed, when the trailer is there and matches.
+		fmt.Fprintf(&b, "%s%d peer(s)\n", expectedPeersTrailer, len(peers))
 		w.Write([]byte(b.String()))
 		return
 	case "tsv":

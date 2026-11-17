@@ -235,9 +235,13 @@ systemctl enable --now wgroster-agent.timer
 - `WG_RECONCILE=0` (default) → **monitoring only** (push `wg show dump`).
 - `WG_RECONCILE=1` → also **reconcile**: pull the expected peers and apply them
   locally with `wg syncconf` (add/update/remove in a single call, leaving the
-  sessions of unchanged peers alone) so the hub matches wgroster. An empty
-  answer from the portal is treated as a truncated response and skipped, so a
-  hiccup can never wipe the hub's peers.
+  sessions of unchanged peers alone) so the hub matches wgroster. The portal
+  ends the list with a `# end of wgroster peer list: N peer(s)` trailer, and the
+  agent applies it only when that trailer is present and matches the `[Peer]`
+  sections it received. A truncated answer, an empty body or a proxy error page
+  fails the run and leaves the hub untouched, while a list that is really empty
+  is applied, so removing the last machine of a hub takes effect. Upgrade the
+  portal before the agents: an agent refuses a list without the trailer.
 
 **Prefer the systemd timer over cron.** A failed `oneshot` run is recorded in
 the journal (`journalctl -u wgroster-agent`) and shows up in
