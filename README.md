@@ -433,11 +433,23 @@ location / {
 
 ## Backups
 
-All state is the single SQLite file (`database:`):
+All state is the single SQLite file (`database:`). `wgroster -backup` writes a
+consistent copy of it while the portal keeps running — no `sqlite3` binary
+needed, so it works in the distroless image too:
 
 ```sh
-sqlite3 /data/wgroster.db ".backup '/backup/wgroster-$(date +%F).db'"
+# Binary
+wgroster -config /etc/wgroster/config.yaml -backup "/backup/wgroster-$(date +%F).db"
+
+# Docker Compose (the copy lands in the ./data volume)
+docker compose exec wgroster wgroster -config /config/config.yaml \
+  -backup "/data/wgroster-$(date +%F).db"
 ```
+
+The target must not exist yet (an existing file is never overwritten), and the
+copy is created `0600`: it holds the same upload tokens and password hashes as
+the live database. To restore, stop the portal and put the copy back in place
+of `database:`.
 
 ## Development
 

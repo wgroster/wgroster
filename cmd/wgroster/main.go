@@ -33,6 +33,7 @@ func main() {
 	configPath := flag.String("config", "config.yaml", "path to the YAML configuration file")
 	hashPassword := flag.Bool("hash-password", false, "read a password from stdin and print its bcrypt hash, then exit")
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	backupPath := flag.String("backup", "", "write a consistent copy of the database to this new file, then exit (safe while the portal is running)")
 	flag.Parse()
 
 	if *showVersion {
@@ -48,6 +49,11 @@ func main() {
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		log.Fatalf("config: %v", err)
+	}
+
+	if *backupPath != "" {
+		backupDatabase(cfg.Database, *backupPath)
+		return
 	}
 
 	pool, err := ipam.New(cfg.VPNCIDR...)
@@ -107,6 +113,20 @@ func main() {
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("graceful shutdown failed: %v", err)
 	}
+}
+
+// backupDatabase copies the database at dbPath to dest and exits on failure.
+// It needs no sqlite3 binary, so it also works inside the distroless image.
+func backupDatabase(dbPath, dest string) {
+	st, err := store.Open(dbPath)
+	if err != nil {
+		log.Fatalf("store: %v", err)
+	}
+	defer st.Close()
+	if err := st.Backup(dest); err != nil {
+		log.Fatalf("%v", err)
+	}
+	log.Printf("database backed up to %s", dest)
 }
 
 // hashPasswordFromStdin reads a single line from stdin and prints its bcrypt
