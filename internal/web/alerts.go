@@ -7,15 +7,18 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/wgroster/wgroster/internal/store"
 )
 
 // alertPayload is POSTed to the configured webhook on a state transition.
 type alertPayload struct {
 	Endpoint string `json:"endpoint,omitempty"`
 	User     string `json:"user,omitempty"`    // set for user-scoped alerts (orphan)
-	Machine  string `json:"machine,omitempty"` // set for machine-scoped alerts (dormant)
-	Type     string `json:"type"`              // stale | missing | unlinked | unexpected | mismatch | orphan | dormant
+	Machine  string `json:"machine,omitempty"` // set for machine-scoped alerts (dormant, pending)
+	Type     string `json:"type"`              // stale | missing | unlinked | unexpected | mismatch | orphan | dormant | pending
 	Status   string `json:"status"`            // firing | resolved
 	Detail   string `json:"detail"`
 	Time     string `json:"time"`
@@ -44,13 +47,20 @@ func (s *Server) RunAlerts(ctx context.Context) {
 // alertKey identifies one alert: a condition type on a given endpoint.
 type alertKey struct {
 	endpoint string
-	typ      string // stale | missing | unlinked | unexpected | mismatch | orphan | dormant
+	typ      string // stale | missing | unlinked | unexpected | mismatch | orphan | dormant | pending
 	user     string // set instead of endpoint for user-scoped alerts (orphan)
-	machine  string // set instead of endpoint for machine-scoped alerts (dormant)
+	machine  string // set instead of endpoint for machine-scoped alerts (dormant, pending)
 }
 
 func (s *Server) evalAlerts(ctx context.Context, firing map[alertKey]string) {
 	statuses, err := s.status()
+	if err != nil {
+		log.Printf("alerts: %v", err)
+		return
+	}
+	// Bail out rather than evaluate without the machines: an empty list would
+	// read as "every pending machine was handled" and resolve their alerts.
+	machines, err := s.store.ListMachines()
 	if err != nil {
 		log.Printf("alerts: %v", err)
 		return
@@ -79,6 +89,21 @@ func (s *Server) evalAlerts(ctx context.Context, firing map[alertKey]string) {
 		}
 		if n > 0 {
 			add(es.E.Name, "mismatch", fmt.Sprintf("%d peer(s) with AllowedIPs mismatch", n))
+		}
+	}
+
+	// One alert per machine awaiting approval, so the admins learn about it
+	// without watching the machines page; it resolves once the machine is
+	// approved, deleted or expired. A machine sent back for review after a key
+	// change fires again, which is the point.
+	review := ""
+	if base := strings.TrimRight(s.cfg.BaseURL, "/"); base != "" {
+		review = " — review at " + base + "/admin/machines"
+	}
+	for _, m := range machines {
+		if m.Status == store.StatusPending {
+			current[alertKey{typ: "pending", machine: machineRef(m)}] = fmt.Sprintf(
+				"machine %q of %q is awaiting approval%s", m.Name, m.OwnerUID, review)
 		}
 	}
 

@@ -2018,3 +2018,76 @@ func TestAccessLogKeepsEncodedNewlines(t *testing.T) {
 		t.Errorf("access log = %q, want the escaped path", out)
 	}
 }
+
+func TestAlertsWebhookPendingMachine(t *testing.T) {
+	ch := make(chan alertPayload, 4)
+	ws := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p alertPayload
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			t.Errorf("decode webhook payload: %v", err)
+		}
+		ch <- p
+	}))
+	defer ws.Close()
+
+	st, err := store.Open(t.TempDir() + "/test.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	cfg := &config.Config{SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"},
+		AlertWebhookURL: ws.URL, BaseURL: "https://wgroster.example.com/"}
+	pool, _ := ipam.New(cfg.VPNCIDR...)
+	srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func() alertPayload {
+		t.Helper()
+		select {
+		case p := <-ch:
+			return p
+		case <-time.After(3 * time.Second):
+			t.Fatal("no webhook call received")
+		}
+		return alertPayload{}
+	}
+	quiet := func() {
+		t.Helper()
+		select {
+		case p := <-ch:
+			t.Errorf("unexpected webhook call: %+v", p)
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+
+	m := &store.Machine{OwnerUID: "bob", Name: "phone", PublicKey: key(1)}
+	if err := st.CreateMachine(m); err != nil {
+		t.Fatal(err)
+	}
+
+	firing := map[alertKey]string{}
+	srv.evalAlerts(context.Background(), firing)
+	p := next()
+	if p.Type != "pending" || p.Status != "firing" || p.Machine != "bob/phone" || p.Endpoint != "" {
+		t.Errorf("unexpected alert payload: %+v", p)
+	}
+	if want := `machine "phone" of "bob" is awaiting approval — review at https://wgroster.example.com/admin/machines`; p.Detail != want {
+		t.Errorf("detail = %q, want %q", p.Detail, want)
+	}
+
+	// Still pending: no repeat.
+	srv.evalAlerts(context.Background(), firing)
+	quiet()
+
+	// Approved: the alert resolves.
+	if err := st.ApproveMachine(m.ID, "10.0.0.5", nil, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	srv.evalAlerts(context.Background(), firing)
+	p = next()
+	if p.Type != "pending" || p.Status != "resolved" || p.Machine != "bob/phone" {
+		t.Errorf("unexpected alert payload: %+v", p)
+	}
+	quiet()
+}

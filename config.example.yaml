@@ -42,8 +42,9 @@ vpn_cidr: "10.0.0.0/16"
 # authenticated admin session (it is never exposed anonymously).
 metrics_token: ""
 
-# Optional webhook: receives a JSON POST when an endpoint goes stale or a drift
-# (missing / unexpected / mismatch) appears or clears. Leave empty to disable.
+# Optional webhook: receives a JSON POST when an endpoint goes stale, a drift
+# (missing / unexpected / mismatch) appears or clears, or a machine starts or
+# stops awaiting approval. Leave empty to disable.
 alert_webhook_url: ""
 
 # Optional offline MaxMind GeoLite2 database (Country or City). When set, the

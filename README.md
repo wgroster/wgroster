@@ -390,13 +390,17 @@ An optional **alert webhook** (`alert_webhook_url`) is POSTed on transitions:
 {"endpoint":"paris","type":"missing","status":"firing","detail":"2 peer(s) missing on hub","time":"2026-06-04T08:00:00Z"}
 ```
 
-`type`: `stale | missing | unlinked | unexpected | mismatch | orphan | dormant`;
-`status`: `firing | resolved`. An `orphan` alert carries `user` instead of
-`endpoint`, and a `dormant` alert carries `machine`:
+`type`: `stale | missing | unlinked | unexpected | mismatch | orphan | dormant |
+pending`; `status`: `firing | resolved`. An `orphan` alert carries `user`
+instead of `endpoint`, and `dormant` and `pending` alerts carry `machine`.
+`pending` fires (within a minute) for each machine awaiting approval — including
+one sent back for review after a key change — and resolves once it is approved,
+deleted or expired; with `base_url` set, the detail links to the review page:
 
 ```json
 {"user":"jdoe","type":"orphan","status":"firing","detail":"owner \"jdoe\" is no longer in the directory (2 machine(s) disabled)","time":"2026-08-28T08:00:00Z"}
 {"machine":"jdoe/laptop","type":"dormant","status":"firing","detail":"machine \"laptop\" of \"jdoe\" is dormant (last handshake 4 months ago) and has been disabled","time":"2026-08-28T08:00:00Z"}
+{"machine":"jdoe/phone","type":"pending","status":"firing","detail":"machine \"phone\" of \"jdoe\" is awaiting approval — review at https://wgroster.example.com/admin/machines","time":"2026-08-28T08:00:00Z"}
 ```
 Every admin action is recorded on the **Audit** page (`/admin/audit`).
 
