@@ -98,6 +98,7 @@ func (m *Manager) sign(data []byte) string {
 
 // writeCookie sets the session cookie to the (signed) sid with the given expiry.
 func (m *Manager) writeCookie(w http.ResponseWriter, sid string, expiry time.Time) {
+	//nolint:gosec // HttpOnly and SameSite are set; Secure follows cookie_secure
 	http.SetCookie(w, &http.Cookie{
 		Name:     m.cookie,
 		Value:    sid + "." + m.sign([]byte(sid)),
@@ -162,6 +163,7 @@ func (m *Manager) RevokeUser(uid string) error {
 
 // clearCookie removes the session cookie from the client.
 func (m *Manager) clearCookie(w http.ResponseWriter) {
+	//nolint:gosec // HttpOnly and SameSite are set; Secure follows cookie_secure
 	http.SetCookie(w, &http.Cookie{
 		Name:     m.cookie,
 		Value:    "",

@@ -148,7 +148,7 @@ func isHostname(s string) bool {
 		}
 		for i, r := range label {
 			alnum := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
-			if !alnum && !(r == '-' && i > 0 && i < len(label)-1) {
+			if !alnum && (r != '-' || i == 0 || i == len(label)-1) {
 				return false
 			}
 		}

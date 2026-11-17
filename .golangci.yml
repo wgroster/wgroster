@@ -1,0 +1,43 @@
+# golangci-lint v2 configuration. Run with: golangci-lint run ./...
+#
+# A deliberately small set: correctness (errcheck, govet, staticcheck,
+# ineffassign, unused, bodyclose) plus gosec for the security posture described
+# in CLAUDE.md. Silence a finding inline with `//nolint:<linter> // <why>`;
+# nolintlint rejects directives without a reason or that no longer match.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - errcheck
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nolintlint
+    - staticcheck
+    - unused
+
+  settings:
+    errcheck:
+      exclude-functions:
+        # Deferred right after Begin; after a successful Commit it only
+        # returns sql.ErrTxDone.
+        - (*database/sql.Tx).Rollback
+        # Errors writing a response mean the client went away; there is
+        # nobody left to report them to.
+        - (net/http.ResponseWriter).Write
+        - (*encoding/json.Encoder).Encode
+    gosec:
+      excludes:
+        # Unchecked errors are errcheck's job, with the exclusions above.
+        - G104
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+  exclusions:
+    presets:
+      - std-error-handling
+      - common-false-positives

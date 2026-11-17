@@ -60,7 +60,9 @@ func TestOwnerName(t *testing.T) {
 
 	// Empty owner_name falls back to uid.
 	m2 := &Machine{OwnerUID: "bob", Name: "desk", PublicKey: "k2"}
-	st.CreateMachine(m2)
+	if err := st.CreateMachine(m2); err != nil {
+		t.Fatal(err)
+	}
 	got2, _ := st.GetMachine(m2.ID)
 	if got2.OwnerDisplay() != "bob" {
 		t.Errorf("fallback display = %q, want bob", got2.OwnerDisplay())

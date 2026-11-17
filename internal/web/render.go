@@ -68,6 +68,7 @@ func machineIcon(name string, size int) template.HTML {
 	if !ok {
 		d = machineIconPaths[store.DefaultMachineIcon]
 	}
+	//nolint:gosec // fixed SVG table and an int, never user input
 	return template.HTML(fmt.Sprintf(
 		`<svg width="%d" height="%d" viewBox="0 0 24 24" fill="none" stroke="currentColor" `+
 			`stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg>`,
@@ -116,7 +117,7 @@ func sparkSVG(vals []int64, width, height float64) template.HTML {
 		fmt.Fprintf(&b, "%.1f,%.1f ", float64(i)*step, scaleY(v))
 	}
 	b.WriteString(`"/></svg>`)
-	return template.HTML(b.String())
+	return template.HTML(b.String()) //nolint:gosec // built from numbers only
 }
 
 // since renders a full wg-style relative duration, e.g.

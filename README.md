@@ -475,7 +475,8 @@ an explicit `@source` limits content scanning to the templates.
 from the input file's directory and would need a `node_modules` at the repo
 root.
 
-Run the checks: `gofmt -l . && go vet ./... && go test ./...`.
+Run the checks: `gofmt -l . && go vet ./... && golangci-lint run ./... && go test ./...`
+(`golangci-lint` v2, configured in `.golangci.yml`).
 
 Regenerate the README screenshots (seeds a fake DB, runs the server, drives a
 headless Chrome — requires Google Chrome / Chromium):

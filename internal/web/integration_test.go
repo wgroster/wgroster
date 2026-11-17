@@ -432,7 +432,9 @@ func TestAlertsWebhook(t *testing.T) {
 	ch := make(chan alertPayload, 4)
 	ws := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var p alertPayload
-		json.NewDecoder(r.Body).Decode(&p)
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			t.Errorf("decode webhook payload: %v", err)
+		}
 		ch <- p
 	}))
 	defer ws.Close()
@@ -448,9 +450,13 @@ func TestAlertsWebhook(t *testing.T) {
 
 	// Endpoint with an active machine but no report → "missing" drift.
 	ep := &store.Endpoint{Name: "par", PublicKey: "k", HostPort: "h:1", UploadToken: "t"}
-	st.CreateEndpoint(ep)
+	if err := st.CreateEndpoint(ep); err != nil {
+		t.Fatal(err)
+	}
 	m := &store.Machine{OwnerUID: "alice", Name: "laptop", PublicKey: "pk"}
-	st.CreateMachine(m)
+	if err := st.CreateMachine(m); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.ApproveMachine(m.ID, "10.0.0.5", []int64{ep.ID}, "admin"); err != nil {
 		t.Fatal(err)
 	}
@@ -483,11 +489,19 @@ func TestUserEditOwnMachine(t *testing.T) {
 	bobCookies := rec.Result().Cookies()
 
 	bm := &store.Machine{OwnerUID: "bob", Name: "laptop", PublicKey: key(1)}
-	srv.store.CreateMachine(bm)
-	srv.store.ApproveMachine(bm.ID, "10.0.0.5", nil, "admin")
+	if err := srv.store.CreateMachine(bm); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.store.ApproveMachine(bm.ID, "10.0.0.5", nil, "admin"); err != nil {
+		t.Fatal(err)
+	}
 	am := &store.Machine{OwnerUID: "alice", Name: "alaptop", PublicKey: key(2)}
-	srv.store.CreateMachine(am)
-	srv.store.ApproveMachine(am.ID, "10.0.0.6", nil, "admin")
+	if err := srv.store.CreateMachine(am); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.store.ApproveMachine(am.ID, "10.0.0.6", nil, "admin"); err != nil {
+		t.Fatal(err)
+	}
 
 	// Rename only — stays active; address/endpoints in the form are ignored.
 	w := do(t, h, "POST", fmt.Sprintf("/machines/%d", bm.ID), bobCookies, url.Values{
@@ -537,7 +551,9 @@ func TestSelfEnroll(t *testing.T) {
 	}
 	h := srv.Handler()
 	ep := &store.Endpoint{Name: "paris", PublicKey: key(2), HostPort: "vpn:51820", AllowedIPs: "10.0.0.0/8", UploadToken: "t"}
-	st.CreateEndpoint(ep)
+	if err := st.CreateEndpoint(ep); err != nil {
+		t.Fatal(err)
+	}
 
 	rec := httptest.NewRecorder()
 	sess, _ := srv.sess.Issue(rec, "bob", "", false, false)

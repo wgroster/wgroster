@@ -29,6 +29,7 @@ func (s *Server) accessLog(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		// EscapedPath, not Path: a decoded %0A would start a forged log line.
+		//nolint:gosec // every request-derived field here is single-line
 		log.Printf("%s %s %s %d %s", s.clientIP(r), r.Method, r.URL.EscapedPath(), rec.status, time.Since(start).Round(time.Millisecond))
 	})
 }

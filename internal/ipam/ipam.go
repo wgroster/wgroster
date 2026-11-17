@@ -99,10 +99,12 @@ func broadcast(pfx netip.Prefix) netip.Addr {
 		return netip.Addr{}
 	}
 	b := pfx.Masked().Addr().As4()
+	//nolint:gosec // Bits() is in [0, 30] here, so the conversion cannot overflow
 	host := uint32(32 - pfx.Bits())
 	mask := uint32(1)<<host - 1 // host bits set to 1
 	v := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
 	v |= mask
+	//nolint:gosec // truncating to the low byte of each shift is the point
 	return netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)})
 }
 

@@ -15,9 +15,10 @@ and apply here too. This file only adds project-specific guidance.
 # Build
 go build ./...
 
-# Checks (run all three before proposing a commit)
+# Checks (run all four before proposing a commit)
 gofmt -l .        # must print nothing
 go vet ./...
+golangci-lint run ./...   # v2, config in .golangci.yml; nolint needs a reason
 go test ./...
 
 # Run locally (dev): uses ./config.yaml + ./data/wg-portal.db, listens on :8484.

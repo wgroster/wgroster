@@ -29,7 +29,7 @@ func (a *Authenticator) dial() (*ldap.Conn, error) {
 		return nil, fmt.Errorf("ldap dial: %w", err)
 	}
 	if a.cfg.StartTLS {
-		tlsConf := &tls.Config{InsecureSkipVerify: a.cfg.InsecureSkipVerify}
+		tlsConf := &tls.Config{InsecureSkipVerify: a.cfg.InsecureSkipVerify} //nolint:gosec // opt-in, documented as testing only
 		// go-ldap does not set ServerName for StartTLS, so certificate hostname
 		// verification fails unless we derive it from the URL host.
 		if u, err := url.Parse(a.cfg.URL); err == nil && u.Hostname() != "" {
