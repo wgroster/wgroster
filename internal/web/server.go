@@ -149,6 +149,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /admin/peers/adopt", s.admin(s.handleAdoptPeer))
 	mux.HandleFunc("POST /admin/peers/link", s.admin(s.handleLinkPeer))
 	mux.HandleFunc("GET /admin/audit", s.admin(s.handleAdminAudit))
+	mux.HandleFunc("GET /admin/audit.csv", s.admin(s.handleAdminAuditCSV))
 
 	// Machine-to-machine API (bearer token per endpoint).
 	mux.HandleFunc("POST /api/endpoints/{id}/status", s.handleStatusUpload)

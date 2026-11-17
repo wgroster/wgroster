@@ -73,8 +73,8 @@ concentrator).
 - Click a peer for a **detail drawer**: rx/tx **traffic curves** (14-day
   history), recent reports, identity/drift, and remote-IP info — reverse DNS
   plus optional **offline GeoIP** (MaxMind, looked up locally, no external call).
-- **Prometheus** `/metrics`, optional **alert webhook**, and an **admin audit
-  log**.
+- **Prometheus** `/metrics`, optional **alert webhook**, and a filterable
+  **admin audit log** with CSV export.
 
 **Auth & accounts**
 - OpenLDAP (admin via group membership, display name from `cn`, and avatar from
@@ -406,7 +406,11 @@ deleted or expired; with `base_url` set, the detail links to the review page:
 {"machine":"jdoe/laptop","type":"dormant","status":"firing","detail":"machine \"laptop\" of \"jdoe\" is dormant (last handshake 4 months ago) and has been disabled","time":"2026-08-28T08:00:00Z"}
 {"machine":"jdoe/phone","type":"pending","status":"firing","detail":"machine \"phone\" of \"jdoe\" is awaiting approval — review at https://wgroster.example.com/admin/machines","time":"2026-08-28T08:00:00Z"}
 ```
-Every admin action is recorded on the **Audit** page (`/admin/audit`).
+Every admin action is recorded on the **Audit** page (`/admin/audit`). Filter it
+by text (actor, action or target), actor, action and date range; the filters run
+on the whole log, not just the rows on screen. **Export CSV** downloads every
+matching entry (up to 100,000, newest first); cells that a spreadsheet would read
+as a formula are prefixed with `'`.
 
 ## Security & production checklist
 

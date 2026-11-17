@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/wgroster/wgroster/internal/config"
 	"github.com/wgroster/wgroster/internal/ipam"
@@ -883,10 +885,10 @@ func TestAuditPage(t *testing.T) {
 			t.Errorf("audit page missing %q", want)
 		}
 	}
-	// Every offered limit is reachable as a link.
+	// Every offered limit is selectable.
 	for _, l := range auditLimits {
-		if !strings.Contains(body, fmt.Sprintf("/admin/audit?limit=%d", l)) {
-			t.Errorf("audit page missing the limit-%d link", l)
+		if !strings.Contains(body, fmt.Sprintf(`<option value="%d"`, l)) {
+			t.Errorf("audit page missing the limit-%d option", l)
 		}
 	}
 
@@ -895,13 +897,101 @@ func TestAuditPage(t *testing.T) {
 		t.Errorf("GET /admin/audit?limit=99999: got %d", w.Code)
 	}
 
-	// The page is admin-only.
+	// The page and its export are admin-only.
 	srv2, h2, _, _ := testServer(t)
 	rec := httptest.NewRecorder()
 	bob, _ := srv2.sess.Issue(rec, "bob", "", false, false)
 	_ = bob
-	if w := do(t, h2, "GET", "/admin/audit", rec.Result().Cookies(), nil); w.Code == http.StatusOK {
-		t.Error("a non-admin session reached the audit page")
+	for _, path := range []string{"/admin/audit", "/admin/audit.csv"} {
+		if w := do(t, h2, "GET", path, rec.Result().Cookies(), nil); w.Code == http.StatusOK {
+			t.Errorf("a non-admin session reached %s", path)
+		}
+	}
+}
+
+func TestAuditFiltersAndCSVExport(t *testing.T) {
+	srv, h, cookies, _ := testServer(t)
+	for _, e := range [][3]string{
+		{"admin", "endpoint.create", "paris"},
+		{"system", "machine.dormant", "bob/phone"},
+		{"admin", "machine.approve", "=HYPERLINK(\"http://evil\")"},
+	} {
+		if err := srv.store.AddAudit(e[0], e[1], e[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Filters run server-side and are echoed back into the form; the export
+	// link carries them (but not the page size).
+	w := do(t, h, "GET", "/admin/audit?actor=system&q=PHONE&limit=1000&from=bogus", cookies, nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET filtered audit: %d", w.Code)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, "bob/phone") || strings.Contains(body, ">paris<") {
+		t.Errorf("filtered page lists the wrong entries:\n%s", body)
+	}
+	for _, want := range []string{
+		`value="PHONE"`, `<option value="system" selected>`, `<option value="1000" selected>`,
+		`href="/admin/audit.csv?actor=system&amp;q=PHONE"`, `hover:underline">Reset</a>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("filtered page missing %s", want)
+		}
+	}
+	if strings.Contains(body, "bogus") {
+		t.Error("an invalid date was echoed back")
+	}
+
+	// A filter matching nothing keeps the form, with a message.
+	w = do(t, h, "GET", "/admin/audit?q=nothing-matches", cookies, nil)
+	if body := w.Body.String(); !strings.Contains(body, "No entry matches these filters") || !strings.Contains(body, `name="actor"`) {
+		t.Errorf("empty result page:\n%s", body)
+	}
+
+	// The CSV export applies the same filters.
+	w = do(t, h, "GET", "/admin/audit.csv?actor=admin", cookies, nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET audit.csv: %d", w.Code)
+	}
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/csv") {
+		t.Errorf("Content-Type = %q", ct)
+	}
+	if cd := w.Header().Get("Content-Disposition"); !strings.Contains(cd, `filename="wgroster-audit-`) {
+		t.Errorf("Content-Disposition = %q", cd)
+	}
+	records, err := csv.NewReader(w.Body).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 3 || strings.Join(records[0], ",") != "id,time,actor,action,target" {
+		t.Fatalf("csv = %q, want a header and the 2 admin entries", records)
+	}
+	// Newest first, and a formula-looking target is defused.
+	if records[1][3] != "machine.approve" || records[1][4] != `'=HYPERLINK("http://evil")` {
+		t.Errorf("first row = %q", records[1])
+	}
+	if records[2][4] != "paris" {
+		t.Errorf("second row = %q", records[2])
+	}
+}
+
+func TestParseAuditFilterDates(t *testing.T) {
+	f, form := parseAuditFilter(url.Values{"from": {"2026-03-01"}, "to": {"2026-03-02"}})
+	if want := time.Date(2026, 3, 1, 0, 0, 0, 0, time.Local); !f.Since.Equal(want) {
+		t.Errorf("Since = %v, want %v", f.Since, want)
+	}
+	// "to" is inclusive: the filter ends at the start of the next day.
+	if want := time.Date(2026, 3, 3, 0, 0, 0, 0, time.Local); !f.Until.Equal(want) {
+		t.Errorf("Until = %v, want %v", f.Until, want)
+	}
+	if form.From != "2026-03-01" || form.To != "2026-03-02" {
+		t.Errorf("form = %+v", form)
+	}
+
+	long := strings.Repeat("é", auditQueryMax)
+	if f, _ := parseAuditFilter(url.Values{"q": {long}}); len(f.Query) > auditQueryMax || !utf8.ValidString(f.Query) {
+		t.Errorf("long query not capped to valid UTF-8: %d bytes", len(f.Query))
 	}
 }
 

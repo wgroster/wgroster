@@ -1,20 +1,39 @@
 {{define "content"}}
 <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 mb-6">Audit log</h1>
 
-{{if not .Data.Entries}}
+{{if and (not .Data.Entries) (not .Data.Filtered)}}
   <p class="text-slate-500 dark:text-slate-400 text-sm">No administrative action recorded yet.</p>
 {{else}}
-<div class="flex flex-wrap items-center gap-2 mb-4">
-  <input id="a-search" type="search" placeholder="Search actor, action or target…"
-         class="flex-1 min-w-[12rem] rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
-  <div class="flex gap-1 text-sm">
-    {{range $.Data.Limits}}
-      <a href="/admin/audit?limit={{.}}" class="rounded-lg px-3 py-1.5 {{if eq . $.Data.Limit}}bg-slate-900 text-white{{else}}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300{{end}}">Last {{.}}</a>
-    {{end}}
-  </div>
-</div>
+<form method="get" action="/admin/audit" class="flex flex-wrap items-center gap-2 mb-4">
+  <input id="a-search" name="q" value="{{.Data.Form.Q}}" type="search" maxlength="200"
+         placeholder="Search actor, action or target… (Enter searches all entries)"
+         class="flex-1 min-w-[12rem] dark:placeholder-slate-500 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+  <select name="actor" aria-label="Actor" class="rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+    <option value="">All actors</option>
+    {{range .Data.Actors}}<option value="{{.}}"{{if eq . $.Data.Form.Actor}} selected{{end}}>{{.}}</option>{{end}}
+  </select>
+  <select name="action" aria-label="Action" class="rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+    <option value="">All actions</option>
+    {{range .Data.Actions}}<option value="{{.}}"{{if eq . $.Data.Form.Action}} selected{{end}}>{{.}}</option>{{end}}
+  </select>
+  <label class="flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400">From
+    <input type="date" name="from" value="{{.Data.Form.From}}" class="rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+  <label class="flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400">to
+    <input type="date" name="to" value="{{.Data.Form.To}}" class="rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+  <select name="limit" aria-label="Rows" class="rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+    {{range .Data.Limits}}<option value="{{.}}"{{if eq . $.Data.Limit}} selected{{end}}>Last {{.}}</option>{{end}}
+  </select>
+  <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg px-4 py-1.5 text-sm">Filter</button>
+  {{if .Data.Filtered}}<a href="/admin/audit" class="text-sm text-slate-500 dark:text-slate-400 hover:underline">Reset</a>{{end}}
+  <a href="{{.Data.ExportURL}}" download title="Download every matching entry (up to {{.Data.ExportMax}}) as CSV"
+     class="ml-auto rounded-lg px-3 py-1.5 text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Export CSV</a>
+</form>
+{{if not .Data.Entries}}
+  <p class="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">No entry matches these filters.</p>
+{{end}}
 <p id="a-search-empty" class="hidden text-sm text-slate-500 dark:text-slate-400 py-6 text-center">No entry matches your search.</p>
 
+{{if .Data.Entries}}
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
   <div class="overflow-x-auto">
   <table class="w-full text-sm whitespace-nowrap">
@@ -40,7 +59,8 @@
   </div>
 </div>
 {{if .Data.Truncated}}
-  <p class="mt-3 text-xs text-slate-400 dark:text-slate-500">Showing the {{.Data.Limit}} most recent entries; older ones are not listed.</p>
+  <p class="mt-3 text-xs text-slate-400 dark:text-slate-500">Showing the {{.Data.Limit}} most recent {{if .Data.Filtered}}matching {{end}}entries; older ones are not listed.</p>
+{{end}}
 {{end}}
 {{end}}
 {{end}}
