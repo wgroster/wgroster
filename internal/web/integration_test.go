@@ -6,9 +6,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -1980,5 +1982,23 @@ func TestLoginBodyCapped(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if loc := w.Header().Get("Location"); !strings.Contains(loc, "Missing+credentials") {
 		t.Errorf("an oversized login body was parsed: %d %q", w.Code, loc)
+	}
+}
+
+func TestAccessLogKeepsEncodedNewlines(t *testing.T) {
+	srv, _, _, _ := testServer(t)
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+
+	h := srv.accessLog(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x%0A1.2.3.4%20GET%20/admin", nil))
+
+	out := strings.TrimSuffix(buf.String(), "\n")
+	if strings.Contains(out, "\n") {
+		t.Fatalf("access log split into several lines: %q", buf.String())
+	}
+	if !strings.Contains(out, "/x%0A1.2.3.4%20GET%20/admin") {
+		t.Errorf("access log = %q, want the escaped path", out)
 	}
 }

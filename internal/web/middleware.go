@@ -28,7 +28,8 @@ func (s *Server) accessLog(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		log.Printf("%s %s %s %d %s", s.clientIP(r), r.Method, r.URL.Path, rec.status, time.Since(start).Round(time.Millisecond))
+		// EscapedPath, not Path: a decoded %0A would start a forged log line.
+		log.Printf("%s %s %s %d %s", s.clientIP(r), r.Method, r.URL.EscapedPath(), rec.status, time.Since(start).Round(time.Millisecond))
 	})
 }
 
