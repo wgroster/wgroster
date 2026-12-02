@@ -36,6 +36,13 @@
     border-radius: 6px;
   }
 
+  /* v4 preflight zeroes every margin, which drops the UA `margin: auto` that
+   * centers a modal <dialog>. Restore it; utilities (e.g. the peer drawer's
+   * `m-0 ml-auto`) still override it. */
+  dialog {
+    margin: auto;
+  }
+
   ::selection {
     background-color: rgba(16, 185, 129, 0.25);
   }
