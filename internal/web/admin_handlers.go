@@ -33,8 +33,9 @@ func (s *Server) audit(r *http.Request, action, target string) {
 // machineEndpoint is one endpoint a machine is linked to, named and addressable
 // — the row links to the live status of each of them, not just the first.
 type machineEndpoint struct {
-	ID   int64
-	Name string
+	ID     int64
+	Name   string
+	HasPSK bool // the link has a preshared key
 }
 
 type adminMachineView struct {
@@ -58,6 +59,23 @@ type adminMachineView struct {
 	// Traffic is the peer's recent transfer on the endpoint that reported it
 	// last: current rates plus a short shape for the row's sparkline.
 	Traffic store.PeerTraffic
+	// PSKN counts the linked endpoints whose link has a preshared key.
+	PSKN int
+}
+
+// PSKState summarizes the machine's preshared keys for its row: "yes" on every
+// link, "partial", "no" on none, or "" without any link.
+func (v adminMachineView) PSKState() string {
+	switch {
+	case len(v.Endpoints) == 0:
+		return ""
+	case v.PSKN == len(v.Endpoints):
+		return "yes"
+	case v.PSKN > 0:
+		return "partial"
+	default:
+		return "no"
+	}
 }
 
 // userGroup gathers one user's machines for the admin view.
@@ -104,7 +122,12 @@ type adminMachinesView struct {
 	AllEndpoints []*store.Endpoint
 	SuggestedIP  string
 	TotalPending int
-	CSRF         string
+	// PSKEnabled: the portal generates preshared keys. LinksWithoutPSK counts
+	// the links of active machines that have none yet — what is left to migrate
+	// before require_psk can be turned on.
+	PSKEnabled      bool
+	LinksWithoutPSK int
+	CSRF            string
 }
 
 func (s *Server) handleAdminMachines(w http.ResponseWriter, r *http.Request) {
@@ -158,6 +181,11 @@ func (s *Server) buildAdminMachines(r *http.Request) (adminMachinesView, error) 
 	if err != nil {
 		return view, err
 	}
+	withPSK, err := s.store.PSKLinks("")
+	if err != nil {
+		return view, err
+	}
+	view.PSKEnabled = s.store.PSKEnabled()
 
 	// Whether each endpoint is still reporting. A machine's "offline" only means
 	// something when the hub carrying it is talking to the portal; otherwise the
@@ -196,12 +224,20 @@ func (s *Server) buildAdminMachines(r *http.Request) (adminMachinesView, error) 
 		}
 		// endpoints is ordered by name, so filtering it keeps that order.
 		var linked []machineEndpoint
+		pskN := 0
 		for _, e := range endpoints {
 			if selected[e.ID] {
-				linked = append(linked, machineEndpoint{ID: e.ID, Name: e.Name})
+				has := withPSK[m.ID][e.ID]
+				linked = append(linked, machineEndpoint{ID: e.ID, Name: e.Name, HasPSK: has})
+				if has {
+					pskN++
+				}
 			}
 		}
-		mv := adminMachineView{M: m, Endpoints: linked, SelectedIDs: selected}
+		if m.Status == store.StatusActive {
+			view.LinksWithoutPSK += len(linked) - pskN
+		}
+		mv := adminMachineView{M: m, Endpoints: linked, SelectedIDs: selected, PSKN: pskN}
 		if m.ApprovedAt != nil {
 			mv.ApprovedAt = *m.ApprovedAt
 		}
@@ -597,6 +633,7 @@ type endpointAdminView struct {
 	ReportFresh bool
 	LastReport  time.Time
 	Config      string // concentrator wg0.conf (interface + all assigned peers)
+	WithoutPSK  int    // active peers whose link has no preshared key (withheld with require_psk)
 }
 
 func (s *Server) handleAdminEndpoints(w http.ResponseWriter, r *http.Request) {
@@ -609,9 +646,15 @@ func (s *Server) handleAdminEndpoints(w http.ResponseWriter, r *http.Request) {
 	views := make([]endpointAdminView, 0, len(endpoints))
 	for _, e := range endpoints {
 		ev := endpointAdminView{E: e}
-		if ms, err := s.store.ActiveMachinesForEndpoint(e.ID); err == nil {
+		if ms, psks, withheld, err := s.concentratorPeers(e); err == nil {
 			ev.ExpectedN = len(ms)
-			ev.Config = wg.ConcentratorConfig(e, ms)
+			ev.Config = wg.ConcentratorConfig(e, ms, psks)
+			ev.WithoutPSK = withheld // require_psk: left out of the config
+			for _, m := range ms {
+				if psks[m.ID] == "" {
+					ev.WithoutPSK++
+				}
+			}
 		}
 		if last, ok, err := s.store.LastReport(e.ID); err == nil && ok {
 			ev.HasReport = true
@@ -621,6 +664,8 @@ func (s *Server) handleAdminEndpoints(w http.ResponseWriter, r *http.Request) {
 		views = append(views, ev)
 	}
 
+	// The page embeds every concentrator config, preshared keys included.
+	noStore(w)
 	s.render(w, r, "admin_endpoints", "Endpoints", "endpoints", struct {
 		Endpoints []endpointAdminView
 		BaseURL   string
@@ -695,13 +740,14 @@ func (s *Server) handleEndpointConfig(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	machines, err := s.store.ActiveMachinesForEndpoint(e.ID)
+	machines, psks, _, err := s.concentratorPeers(e)
 	if err != nil {
 		s.serverError(w, err)
 		return
 	}
-	conf := wg.ConcentratorConfig(e, machines)
+	conf := wg.ConcentratorConfig(e, machines, psks)
 
+	noStore(w)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+safeFilename(e.Name)+".conf\"")
 	w.Write([]byte(conf))

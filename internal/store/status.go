@@ -59,9 +59,9 @@ func (s *Store) ReplaceStatus(endpointID int64, peers []StatusPeer, receivedAt t
 			}
 		}
 		if _, err := tx.Exec(`
-			INSERT INTO status_peer (endpoint_id, public_key, last_handshake, rx, tx, remote_endpoint, allowed_ips)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			endpointID, p.PublicKey, handshake, p.RX, p.TX, remote, p.AllowedIPs); err != nil {
+			INSERT INTO status_peer (endpoint_id, public_key, last_handshake, rx, tx, remote_endpoint, allowed_ips, has_psk)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			endpointID, p.PublicKey, handshake, p.RX, p.TX, remote, p.AllowedIPs, boolToInt(p.HasPSK)); err != nil {
 			return err
 		}
 		// Carry the handshake over to the machine itself. status_peer only holds
@@ -343,8 +343,8 @@ func (s *Store) EndpointSeries(endpointID int64, n int) ([]int64, error) {
 
 func scanPeer(sc interface{ Scan(...any) error }) (StatusPeer, error) {
 	var p StatusPeer
-	var hs int64
-	if err := sc.Scan(&p.EndpointID, &p.PublicKey, &hs, &p.RX, &p.TX, &p.RemoteEndpoint, &p.AllowedIPs); err != nil {
+	var hs, hasPSK int64
+	if err := sc.Scan(&p.EndpointID, &p.PublicKey, &hs, &p.RX, &p.TX, &p.RemoteEndpoint, &p.AllowedIPs, &hasPSK); err != nil {
 		return p, err
 	}
 	// A peer the hub carries but that has never completed a handshake reports 0.
@@ -353,10 +353,11 @@ func scanPeer(sc interface{ Scan(...any) error }) (StatusPeer, error) {
 	if hs > 0 {
 		p.LastHandshake = time.Unix(hs, 0)
 	}
+	p.HasPSK = hasPSK != 0
 	return p, nil
 }
 
-const peerCols = `endpoint_id, public_key, last_handshake, rx, tx, remote_endpoint, allowed_ips`
+const peerCols = `endpoint_id, public_key, last_handshake, rx, tx, remote_endpoint, allowed_ips, has_psk`
 
 // PeersForEndpoint returns the last reported peers for an endpoint.
 func (s *Store) PeersForEndpoint(endpointID int64) ([]StatusPeer, error) {

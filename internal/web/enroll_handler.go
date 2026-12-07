@@ -15,6 +15,9 @@ type enrollPeer struct {
 	Endpoint            string `json:"endpoint"`
 	AllowedIPs          string `json:"allowed_ips"`
 	PersistentKeepalive int    `json:"persistent_keepalive"`
+	// PresharedKey is the link's preshared key, when the portal generates
+	// them. The browser writes it into the config it assembles.
+	PresharedKey string `json:"preshared_key,omitempty"`
 }
 
 // enrollResponse gives the client everything to assemble a complete config
@@ -91,11 +94,17 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "machine.enroll", sess.UID+"/"+name)
+	psks, err := s.store.MachinePSKs(m.ID)
+	if err != nil {
+		s.serverError(w, err)
+		return
+	}
 
 	allowed := ep.AllowedIPs
 	if allowed == "" {
 		allowed = "0.0.0.0/0"
 	}
+	noStore(w)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(enrollResponse{
 		Address: address + "/32",
@@ -106,6 +115,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 			Endpoint:            ep.HostPort,
 			AllowedIPs:          allowed,
 			PersistentKeepalive: ep.PersistentKeepalive,
+			PresharedKey:        psks[ep.ID],
 		},
 	})
 }

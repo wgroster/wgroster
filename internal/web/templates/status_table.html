@@ -42,6 +42,7 @@
       {{if .Missing}}<span class="rounded-full bg-red-50 text-red-700 px-2 py-0.5">{{.Missing}} missing</span>{{end}}
       {{if .Unlinked}}<span class="rounded-full bg-sky-50 text-sky-700 px-2 py-0.5">{{.Unlinked}} not linked</span>{{end}}
       {{if .Extra}}<span class="rounded-full bg-purple-50 text-purple-700 px-2 py-0.5">{{.Extra}} unexpected</span>{{end}}
+      {{if .PSKDrift}}<span class="rounded-full bg-orange-50 text-orange-700 px-2 py-0.5 cursor-help" title="Peers whose preshared key on the hub differs from the portal's">{{.PSKDrift}} PSK drift</span>{{end}}
     </div>
   </div>
 
@@ -110,6 +111,9 @@
             {{else if .Pending}}<span class="text-xs rounded-full bg-amber-100 text-amber-700 px-2 py-0.5 cursor-help" title="Registered in the portal but awaiting approval — open the row to approve it">pending approval</span>
             {{else}}<span class="text-xs rounded-full bg-sky-100 text-sky-700 px-2 py-0.5 cursor-help" title="Registered in the portal but not linked to this endpoint — open the row to link it">not linked here</span>{{end}}
           {{else}}<span class="text-xs rounded-full bg-purple-100 text-purple-700 px-2 py-0.5 cursor-help" title="Unknown public key — open the row to adopt this peer">unexpected</span>{{end}}
+          {{if eq .PSK "applied"}}<span class="text-xs rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 cursor-help" title="Preshared key in place on both sides">PSK</span>
+          {{else if eq .PSK "not-applied"}}<span class="text-xs rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 cursor-help" title="The portal has a preshared key for this link but the hub does not use it yet: the agent has not run since, or does not run with WG_RECONCILE=1">PSK not applied</span>
+          {{else if eq .PSK "unexpected"}}<span class="text-xs rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 cursor-help" title="The hub uses a preshared key the portal does not have for this link: the hub config was edited by hand">PSK not expected</span>{{end}}
         </td>
         <td class="px-5 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300">{{if .RemoteEndpoint}}{{.RemoteEndpoint}}{{else}}—{{end}}</td>
         <td class="px-5 py-2.5 {{if .LastHandshake.IsZero}}text-slate-400 dark:text-slate-500 italic{{else}}text-slate-600 dark:text-slate-300 cursor-help{{end}}"

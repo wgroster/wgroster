@@ -7,6 +7,37 @@
   <a href="{{if .Data.Foreign}}/admin/machines{{else}}/{{end}}" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white">← Back</a>
 </div>
 
+{{if .Data.Updated}}
+<div role="alert" class="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/30 dark:border-amber-700 text-amber-900 dark:text-amber-200 p-5 mb-6">
+  <p class="font-semibold">Import this configuration on {{if .Data.Foreign}}the device{{else}}{{.Data.Machine.Name}}{{end}} now.</p>
+  <p class="text-sm mt-1">It carries new preshared keys. Within a few minutes the concentrators switch to them; from then on
+    the configuration the device uses today stops connecting, and only this one works. Replace it on the device
+    (download it again, or scan the new QR code) as soon as possible.</p>
+</div>
+{{end}}
+
+{{if and .Data.PSKEnabled .Data.MissingPSK}}
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-orange-200 dark:border-orange-800 shadow-xs p-6 mb-6">
+  <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">{{if .Data.Foreign}}Configuration update available{{else}}Update my configuration{{end}}</h2>
+  <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+    {{.Data.MissingPSK}} of {{.Data.LinkN}} connection{{if gt .Data.LinkN 1}}s{{end}} of this machine
+    {{if eq .Data.MissingPSK 1}}has{{else}}have{{end}} no <strong>preshared key</strong> yet. The key adds a second secret to the
+    WireGuard handshake, which protects today's traffic against being decrypted later by a quantum computer.
+    {{if not .Data.Config}}This portal now requires it: the machine cannot connect until its configuration is updated.{{end}}
+  </p>
+  <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+    Updating generates the keys and shows the new configuration right away. The tunnel stops working a few minutes later,
+    until the device uses the new configuration — so do it when you can import it immediately.
+  </p>
+  <form method="post" action="/machines/{{.Data.Machine.ID}}/psk"
+        data-confirm="Generate the new configuration now? The current one stops working within a few minutes, until the device imports the new one.">
+    <input type="hidden" name="csrf" value="{{.Data.CSRF}}">
+    <button class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg px-4 py-2">{{if .Data.Foreign}}Update configuration{{else}}Update my configuration{{end}}</button>
+  </form>
+</div>
+{{end}}
+
+{{if .Data.Config}}
 <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 mb-6">
   <div class="flex items-center justify-between mb-3">
     <h2 class="font-medium text-slate-900 dark:text-slate-100">WireGuard configuration</h2>
@@ -24,6 +55,17 @@
     then save the file as <code class="font-mono">wg0.conf</code> and run <code class="font-mono">wg-quick up wg0</code>.{{end}}
   </p>
   <pre id="conf" class="bg-slate-900 text-slate-100 text-sm rounded-lg p-4 overflow-x-auto whitespace-pre">{{.Data.Config}}</pre>
+  {{if and .Data.PSKEnabled (not .Data.MissingPSK)}}
+  <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+    <p class="text-sm text-slate-500 dark:text-slate-400">Every connection has a preshared key. Rotate them if this file may have been exposed.</p>
+    <form method="post" action="/machines/{{.Data.Machine.ID}}/psk"
+          data-confirm="Rotate the preshared keys? The current configuration stops working within a few minutes, until the device imports the new one.">
+      <input type="hidden" name="csrf" value="{{.Data.CSRF}}">
+      <input type="hidden" name="rotate" value="1">
+      <button class="text-sm text-amber-600 hover:text-amber-800 dark:hover:text-amber-500">Rotate preshared keys</button>
+    </form>
+  </div>
+  {{end}}
 </div>
 
 {{if not .Data.Foreign}}
@@ -48,5 +90,6 @@
 </div>
 
 <script src="/static/qrcode-generator.js?v={{.AssetV}}" defer></script>
+{{end}}
 {{end}}
 {{end}}

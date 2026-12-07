@@ -16,6 +16,25 @@ type machineView struct {
 	Endpoints     []*store.Endpoint
 	Online        bool
 	LastHandshake time.Time
+	// MissingPSK counts the machine's endpoints whose link has no preshared key
+	// yet, when the portal can generate them: the config can be updated.
+	MissingPSK int
+}
+
+// machineConfigView is what the machine configuration page renders.
+type machineConfigView struct {
+	Machine *store.Machine
+	// Config is the client config, empty when require_psk withholds it.
+	Config  string
+	Foreign bool // an administrator viewing someone else's machine
+	// PSKEnabled: the portal can generate preshared keys. MissingPSK counts the
+	// endpoints without one, LinkN all of them. Updated: the keys were just
+	// generated, so the page insists on importing the config now.
+	PSKEnabled bool
+	MissingPSK int
+	LinkN      int
+	Updated    bool
+	CSRF       string
 }
 
 // dashboardView is what both the dashboard page and its htmx fragment render.
@@ -68,6 +87,12 @@ func (s *Server) buildDashboard(r *http.Request) (dashboardView, error) {
 	if err != nil {
 		return view, err
 	}
+	var withPSK map[int64]map[int64]bool
+	if s.store.PSKEnabled() {
+		if withPSK, err = s.store.PSKLinks(sess.UID); err != nil {
+			return view, err
+		}
+	}
 	view.Machines = make([]machineView, 0, len(machines))
 	for _, m := range machines {
 		mv := machineView{M: m, LastHandshake: peers[m.PublicKey].LastHandshake}
@@ -83,6 +108,9 @@ func (s *Server) buildDashboard(r *http.Request) (dashboardView, error) {
 		for _, e := range endpoints {
 			if linked[e.ID] {
 				mv.Endpoints = append(mv.Endpoints, e)
+				if withPSK != nil && !withPSK[m.ID][e.ID] {
+					mv.MissingPSK++
+				}
 			}
 		}
 		view.Machines = append(view.Machines, mv)
@@ -162,9 +190,26 @@ func (s *Server) handleMachineConfig(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/", "err", "This machine has no endpoint assigned — ask an administrator")
 		return
 	}
-	conf := wg.ClientConfig(m, eps)
+	psks, err := s.store.MachinePSKs(m.ID)
+	if err != nil {
+		s.serverError(w, err)
+		return
+	}
+	missing := missingPSKs(eps, psks)
+	// With require_psk no config without a preshared key is produced: the
+	// concentrators no longer carry such a link, so the page offers the update
+	// instead of a config that cannot connect.
+	conf := ""
+	if !s.cfg.RequirePSK || missing == 0 {
+		conf = wg.ClientConfig(m, eps, psks)
+	}
+	noStore(w)
 
 	if r.URL.Query().Get("download") == "1" {
+		if conf == "" {
+			http.Error(w, "this configuration needs an update: generate it from the machine's configuration page", http.StatusConflict)
+			return
+		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Content-Disposition", "attachment; filename=\""+safeFilename(m.Name)+".conf\"")
 		w.Write([]byte(conf))
@@ -175,11 +220,11 @@ func (s *Server) handleMachineConfig(w http.ResponseWriter, r *http.Request) {
 	// private key, so what it hands out is the template either way). Viewing
 	// someone else's machine drops the private-key/QR helpers, which only make
 	// sense on the device itself.
-	s.render(w, r, "machine_config", "Configuration — "+m.Name, "dashboard", struct {
-		Machine *store.Machine
-		Config  string
-		Foreign bool
-	}{m, conf, m.OwnerUID != sess.UID})
+	s.render(w, r, "machine_config", "Configuration — "+m.Name, "dashboard", machineConfigView{
+		Machine: m, Config: conf, Foreign: m.OwnerUID != sess.UID,
+		PSKEnabled: s.store.PSKEnabled(), MissingPSK: missing, LinkN: len(eps),
+		Updated: r.URL.Query().Get("updated") == "1", CSRF: sess.CSRF,
+	})
 }
 
 // handleEditMachine lets a user edit their own machine's name, icon and public

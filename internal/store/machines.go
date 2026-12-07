@@ -225,18 +225,29 @@ func (s *Store) DeleteMachine(id int64) error {
 
 // ApproveMachine assigns an address, links the endpoints and marks the machine
 // active, all in one transaction. approvedBy records the acting administrator.
+// A link created here gets a fresh preshared key (when a psk_key is
+// configured): the device has to import a new config for a new [Peer] anyway.
 func (s *Store) ApproveMachine(id int64, address string, endpointIDs []int64, approvedBy string) error {
-	return s.assign(id, address, endpointIDs, true, approvedBy)
+	return s.assign(id, address, endpointIDs, true, approvedBy, true)
+}
+
+// ApproveExistingPeer is ApproveMachine for a peer a concentrator already
+// carries, as configured before the portal knew it (adopting or linking a
+// reported peer). Links created here get no preshared key: the device and the
+// hub run without one today, and writing one on a single side would break a
+// working tunnel. Links that already exist keep theirs.
+func (s *Store) ApproveExistingPeer(id int64, address string, endpointIDs []int64, approvedBy string) error {
+	return s.assign(id, address, endpointIDs, true, approvedBy, false)
 }
 
 // SetMachineAssignment updates a machine's address and endpoint links without
 // touching its status, so editing a disabled machine does not silently put it
 // back into service.
 func (s *Store) SetMachineAssignment(id int64, address string, endpointIDs []int64) error {
-	return s.assign(id, address, endpointIDs, false, "")
+	return s.assign(id, address, endpointIDs, false, "", true)
 }
 
-func (s *Store) assign(id int64, address string, endpointIDs []int64, activate bool, approvedBy string) error {
+func (s *Store) assign(id int64, address string, endpointIDs []int64, activate bool, approvedBy string, newLinkPSK bool) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -251,32 +262,75 @@ func (s *Store) assign(id int64, address string, endpointIDs []int64, activate b
 	} else if _, err := tx.Exec(`UPDATE machine SET address=? WHERE id=?`, address, id); err != nil {
 		return err
 	}
-	if err := replaceEndpoints(tx, id, endpointIDs); err != nil {
+	if err := s.replaceEndpoints(tx, id, endpointIDs, newLinkPSK); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-// SetMachineEndpoints updates the endpoint links of an already-active machine.
+// SetMachineEndpoints updates the endpoint links of a machine. New links get a
+// preshared key (when a psk_key is configured).
 func (s *Store) SetMachineEndpoints(id int64, endpointIDs []int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := replaceEndpoints(tx, id, endpointIDs); err != nil {
+	if err := s.replaceEndpoints(tx, id, endpointIDs, true); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-func replaceEndpoints(tx *sql.Tx, machineID int64, endpointIDs []int64) error {
-	if _, err := tx.Exec(`DELETE FROM machine_endpoint WHERE machine_id=?`, machineID); err != nil {
+// replaceEndpoints makes the machine's links exactly endpointIDs. It changes
+// only the difference: a link that stays keeps its row, and with it its
+// preshared key — rewriting every link on each admin save would silently drop
+// the key from configs the devices already use. A link created here gets a new
+// preshared key when newLinkPSK is set and a psk_key is configured.
+func (s *Store) replaceEndpoints(tx *sql.Tx, machineID int64, endpointIDs []int64, newLinkPSK bool) error {
+	current := map[int64]bool{}
+	rows, err := tx.Query(`SELECT endpoint_id FROM machine_endpoint WHERE machine_id=?`, machineID)
+	if err != nil {
 		return err
 	}
+	for rows.Next() {
+		var eid int64
+		if err := rows.Scan(&eid); err != nil {
+			rows.Close()
+			return err
+		}
+		current[eid] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	wanted := make(map[int64]bool, len(endpointIDs))
 	for _, eid := range endpointIDs {
-		if _, err := tx.Exec(`INSERT INTO machine_endpoint (machine_id, endpoint_id) VALUES (?, ?)`,
-			machineID, eid); err != nil {
+		wanted[eid] = true
+	}
+	for eid := range current {
+		if !wanted[eid] {
+			if _, err := tx.Exec(`DELETE FROM machine_endpoint WHERE machine_id=? AND endpoint_id=?`,
+				machineID, eid); err != nil {
+				return err
+			}
+		}
+	}
+	for _, eid := range endpointIDs {
+		if current[eid] {
+			continue
+		}
+		current[eid] = true // a repeated id is inserted once
+		sealed := ""
+		if newLinkPSK && s.psk != nil {
+			if sealed, err = s.newSealedPSK(machineID, eid); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(`INSERT INTO machine_endpoint (machine_id, endpoint_id, psk) VALUES (?, ?, ?)`,
+			machineID, eid, sealed); err != nil {
 			return err
 		}
 	}

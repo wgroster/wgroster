@@ -27,8 +27,18 @@ auth="Authorization: Bearer $WG_TOKEN"
 
 # 1. Push current status. --retry rides out short network blips so transient
 # outages don't fail the run (and, under cron, don't trigger mail).
-wg show "$WG_IFACE" dump | curl -fsS --retry 3 --retry-connrefused \
-    --retry-delay 5 --max-time 30 -H "$auth" --data-binary @- "$api/status"
+#
+# The dump holds secrets the portal has no use for: the interface's private key
+# (first field of the first line) and each peer's preshared key (second field
+# of the peer lines). Mask both before anything leaves this host; the portal
+# only needs to know whether a peer has a preshared key, which "(hidden)" still
+# says ("(none)" is kept as is).
+wg show "$WG_IFACE" dump |
+    awk 'BEGIN { FS = OFS = "\t" }
+         NR == 1 { $1 = "(hidden)"; print; next }
+         { if ($2 != "(none)") $2 = "(hidden)"; print }' |
+    curl -fsS --retry 3 --retry-connrefused \
+        --retry-delay 5 --max-time 30 -H "$auth" --data-binary @- "$api/status"
 
 # 2. Optionally reconcile peers to match the portal's source of truth.
 #
@@ -39,6 +49,11 @@ wg show "$WG_IFACE" dump | curl -fsS --retry 3 --retry-connrefused \
 # (unlike setconf, which tears them down). The [Interface] section is
 # deliberately not part of this: the portal knows neither the private key nor
 # the routes, and address/MTU changes need a wg-quick restart anyway.
+#
+# The list carries the PresharedKey of every peer that has one, which is how
+# the hub learns about new and rotated keys: without WG_RECONCILE=1 they are
+# never applied here, and the tunnels of migrated machines stop working. The
+# file holds secrets, so it is created private (mktemp makes it 0600).
 if [ "$WG_RECONCILE" = "1" ]; then
     peers="$(mktemp)"
     trap 'rm -f "$peers"' EXIT

@@ -20,6 +20,7 @@ import (
 	"github.com/wgroster/wgroster/internal/geoip"
 	"github.com/wgroster/wgroster/internal/ipam"
 	"github.com/wgroster/wgroster/internal/ldap"
+	"github.com/wgroster/wgroster/internal/psk"
 	"github.com/wgroster/wgroster/internal/store"
 	"github.com/wgroster/wgroster/internal/web"
 	"golang.org/x/crypto/bcrypt"
@@ -66,6 +67,9 @@ func main() {
 		log.Fatalf("store: %v", err)
 	}
 	defer st.Close()
+	if err := setupPSK(cfg, st); err != nil {
+		log.Fatalf("psk: %v", err)
+	}
 
 	geo, err := geoip.New(cfg.GeoIPCityDB, cfg.GeoIPASNDB)
 	if err != nil {
@@ -113,6 +117,28 @@ func main() {
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("graceful shutdown failed: %v", err)
 	}
+}
+
+// setupPSK hands the preshared-key encryption key to the store and checks it
+// against what the database holds. Starting without the key (or with the wrong
+// one) while keys are stored would serve every migrated link without its key
+// on one side or both, which breaks those tunnels: refuse to start instead.
+func setupPSK(cfg *config.Config, st *store.Store) error {
+	if cfg.PSKKeyBytes != nil {
+		c, err := psk.NewCipher(cfg.PSKKeyBytes)
+		if err != nil {
+			return err
+		}
+		st.SetPSKCipher(c)
+	}
+	n, err := st.VerifyPSKs()
+	if err != nil {
+		return fmt.Errorf("%w; check psk_key / WG_PSK_KEY", err)
+	}
+	if cfg.PSKKeyBytes != nil {
+		log.Printf("preshared keys enabled (%d stored)", n)
+	}
+	return nil
 }
 
 // backupDatabase copies the database at dbPath to dest and exits on failure.

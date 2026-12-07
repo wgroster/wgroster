@@ -7,14 +7,20 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/wgroster/wgroster/internal/psk"
 	"github.com/wgroster/wgroster/internal/store"
 	"github.com/wgroster/wgroster/internal/wg"
 )
 
 const maxUploadBytes = 1 << 20 // 1 MiB of "wg show dump" is plenty.
+
+// keyLike matches anything that could be a WireGuard key, or the part of one
+// that a truncated sample keeps.
+var keyLike = regexp.MustCompile(`[A-Za-z0-9+/]{16,}={0,2}`)
 
 // authEndpoint resolves the endpoint from the path id and verifies the bearer
 // token matches that endpoint's upload token.
@@ -72,6 +78,9 @@ func (s *Server) handleStatusUpload(w http.ResponseWriter, r *http.Request) {
 			if len(sample) > 200 {
 				sample = sample[:200]
 			}
+			// An older agent sends the dump unmasked: the interface's private
+			// key and the peers' preshared keys must not reach the log.
+			sample = keyLike.ReplaceAllString(sample, "(redacted)")
 			log.Printf("status upload for endpoint %d (%s): %d bytes but 0 peers parsed — sample=%q", e.ID, e.Name, len(body), sample)
 		}
 	}
@@ -83,6 +92,9 @@ type expectedPeer struct {
 	Owner      string `json:"owner"`
 	PublicKey  string `json:"public_key"`
 	AllowedIPs string `json:"allowed_ips"`
+	// PresharedKey is the pair's preshared key, when it has one. The list is
+	// only served to the endpoint's own token, and never cached.
+	PresharedKey string `json:"preshared_key,omitempty"`
 }
 
 // expectedPeersTrailer starts the last line of the format=wg peer list. It is
@@ -95,11 +107,14 @@ func (s *Server) handleExpectedPeers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	machines, err := s.store.ActiveMachinesForEndpoint(e.ID)
+	// The answer carries preshared keys: it is served to this endpoint's token
+	// only (authEndpoint), and must not be cached anywhere on the way.
+	machines, psks, withheld, err := s.concentratorPeers(e)
 	if err != nil {
 		s.serverError(w, err)
 		return
 	}
+	noStore(w)
 
 	peers := make([]expectedPeer, 0, len(machines))
 	for _, m := range machines {
@@ -108,10 +123,11 @@ func (s *Server) handleExpectedPeers(w http.ResponseWriter, r *http.Request) {
 			addr += "/32"
 		}
 		peers = append(peers, expectedPeer{
-			Name:       m.Name,
-			Owner:      m.OwnerUID,
-			PublicKey:  m.PublicKey,
-			AllowedIPs: addr,
+			Name:         m.Name,
+			Owner:        m.OwnerUID,
+			PublicKey:    m.PublicKey,
+			AllowedIPs:   addr,
+			PresharedKey: psks[m.ID],
 		})
 	}
 
@@ -120,8 +136,17 @@ func (s *Server) handleExpectedPeers(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		var b strings.Builder
 		for _, p := range peers {
-			fmt.Fprintf(&b, "[Peer]\n# %s (%s)\nPublicKey = %s\nAllowedIPs = %s\n\n",
-				wg.SanitizeComment(p.Name), wg.SanitizeComment(p.Owner), p.PublicKey, p.AllowedIPs)
+			fmt.Fprintf(&b, "[Peer]\n# %s (%s)\nPublicKey = %s\n",
+				wg.SanitizeComment(p.Name), wg.SanitizeComment(p.Owner), p.PublicKey)
+			if p.PresharedKey != "" && psk.Valid(p.PresharedKey) {
+				fmt.Fprintf(&b, "PresharedKey = %s\n", p.PresharedKey)
+			}
+			fmt.Fprintf(&b, "AllowedIPs = %s\n\n", p.AllowedIPs)
+		}
+		if withheld > 0 {
+			// A comment, so it changes neither the peer count nor what syncconf
+			// reads; it tells whoever reads the file why a machine is absent.
+			fmt.Fprintf(&b, "# %d peer(s) withheld: no preshared key yet (require_psk)\n", withheld)
 		}
 		// Always-present trailer with the peer count, so a consumer can tell a
 		// list that is meant to be empty from one cut short by a proxy or a
@@ -132,7 +157,8 @@ func (s *Server) handleExpectedPeers(w http.ResponseWriter, r *http.Request) {
 		return
 	case "tsv":
 		// "<public-key>\t<allowed-ips>" per line — easy to consume from a shell
-		// reconcile script (no jq needed).
+		// reconcile script (no jq needed). It carries no preshared key: a third
+		// column would break consumers that read two; use format=wg or JSON.
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		var b strings.Builder
 		for _, p := range peers {
@@ -158,13 +184,14 @@ func (s *Server) handleEndpointConfigAPI(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	machines, err := s.store.ActiveMachinesForEndpoint(e.ID)
+	machines, psks, _, err := s.concentratorPeers(e)
 	if err != nil {
 		s.serverError(w, err)
 		return
 	}
+	noStore(w)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Write([]byte(wg.ConcentratorConfig(e, machines)))
+	w.Write([]byte(wg.ConcentratorConfig(e, machines, psks)))
 }
 
 func bearerToken(r *http.Request) string {

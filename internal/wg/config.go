@@ -7,13 +7,25 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/wgroster/wgroster/internal/psk"
 	"github.com/wgroster/wgroster/internal/store"
 )
 
+// writePSK writes the PresharedKey line of a [Peer] section when the pair has
+// a key. The key is checked again here, at the rendering sink, so a damaged
+// value can never inject a directive into the config.
+func writePSK(b *strings.Builder, key string) {
+	if key != "" && psk.Valid(key) {
+		fmt.Fprintf(b, "PresharedKey = %s\n", key)
+	}
+}
+
 // ClientConfig renders a complete WireGuard client configuration for a machine
 // and its linked endpoints. The private key is never known to the portal, so a
-// placeholder is emitted for the user to fill in.
-func ClientConfig(m *store.Machine, endpoints []*store.Endpoint) string {
+// placeholder is emitted for the user to fill in. psks holds the preshared key
+// of each link, keyed by endpoint id; a link without one gets no PresharedKey
+// line, exactly as before keys existed.
+func ClientConfig(m *store.Machine, endpoints []*store.Endpoint, psks map[int64]string) string {
 	var b strings.Builder
 
 	address := m.Address
@@ -45,6 +57,7 @@ func ClientConfig(m *store.Machine, endpoints []*store.Endpoint) string {
 		b.WriteString("\n[Peer]\n")
 		fmt.Fprintf(&b, "# %s\n", SanitizeComment(e.Name))
 		fmt.Fprintf(&b, "PublicKey = %s\n", e.PublicKey)
+		writePSK(&b, psks[e.ID])
 		fmt.Fprintf(&b, "Endpoint = %s\n", e.HostPort)
 		allowed := e.AllowedIPs
 		if allowed == "" {
@@ -63,8 +76,9 @@ func ClientConfig(m *store.Machine, endpoints []*store.Endpoint) string {
 // itself: an [Interface] section for the concentrator plus one [Peer] per
 // machine currently expected to connect. The concentrator's private key is
 // never known to the portal, so a placeholder is emitted for the operator to
-// fill in.
-func ConcentratorConfig(e *store.Endpoint, machines []*store.Machine) string {
+// fill in. psks holds each machine's preshared key on this endpoint, keyed by
+// machine id; the result therefore contains secrets.
+func ConcentratorConfig(e *store.Endpoint, machines []*store.Machine, psks map[int64]string) string {
 	var b strings.Builder
 
 	b.WriteString("[Interface]\n")
@@ -93,6 +107,7 @@ func ConcentratorConfig(e *store.Endpoint, machines []*store.Machine) string {
 		b.WriteString("\n[Peer]\n")
 		fmt.Fprintf(&b, "# %s (%s)\n", SanitizeComment(m.Name), SanitizeComment(m.OwnerUID))
 		fmt.Fprintf(&b, "PublicKey = %s\n", m.PublicKey)
+		writePSK(&b, psks[m.ID])
 		fmt.Fprintf(&b, "AllowedIPs = %s\n", addr)
 	}
 

@@ -122,4 +122,5 @@ type StatusPeer struct {
 	TX             int64
 	RemoteEndpoint string
 	AllowedIPs     string // allowed-ips as seen by the hub (server side)
+	HasPSK         bool   // the hub has a preshared key for this peer
 }

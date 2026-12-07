@@ -235,7 +235,7 @@ func (s *Server) handleAdoptPeer(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/admin/status", "err", "Could not create machine (public key already used?)")
 		return
 	}
-	if err := s.store.ApproveMachine(m.ID, address, []int64{ep.ID}, sessionFrom(r).UID); err != nil {
+	if err := s.approveReportedPeer(m.ID, address, []int64{ep.ID}, sessionFrom(r).UID); err != nil {
 		s.serverError(w, err)
 		return
 	}
@@ -288,12 +288,24 @@ func (s *Server) handleLinkPeer(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/admin/status", "err", conflict)
 		return
 	}
-	if err := s.store.ApproveMachine(m.ID, address, ids, sessionFrom(r).UID); err != nil {
+	if err := s.approveReportedPeer(m.ID, address, ids, sessionFrom(r).UID); err != nil {
 		s.serverError(w, err)
 		return
 	}
 	s.audit(r, "machine.link", m.OwnerUID+"/"+m.Name+" on "+ep.Name)
 	redirectMsg(w, r, "/admin/status", "ok", m.Name+" is now active on "+ep.Name+" ("+address+")")
+}
+
+// approveReportedPeer activates a machine the hub already carries. The hub and
+// the device were configured before the portal knew them, without a preshared
+// key, so a link created here gets none: writing one would break a working
+// tunnel until the user re-imports. With require_psk such a link would be
+// withheld from the hub anyway, so it gets a key and the user an update.
+func (s *Server) approveReportedPeer(id int64, address string, endpointIDs []int64, by string) error {
+	if s.cfg.RequirePSK {
+		return s.store.ApproveMachine(id, address, endpointIDs, by)
+	}
+	return s.store.ApproveExistingPeer(id, address, endpointIDs, by)
 }
 
 // reportedPeer resolves the endpoint and the reported peer addressed by the

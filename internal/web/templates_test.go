@@ -28,29 +28,28 @@ func TestTemplatesExecute(t *testing.T) {
 			Machines: []machineView{{M: m, Endpoints: []*store.Endpoint{ep}, Online: true, LastHandshake: time.Now()}},
 			CSRF:     "tok",
 		},
-		"machine_config": struct {
-			Machine *store.Machine
-			Config  string
-			Foreign bool
-		}{m, "config text", false},
+		"machine_config": machineConfigView{Machine: m, Config: "config text", PSKEnabled: true,
+			MissingPSK: 1, LinkN: 2, Updated: true, CSRF: "tok"},
 		"admin_machines": adminMachinesView{
 			Groups: []*userGroup{{
 				UID:      "alice",
 				Name:     "Alice Example",
 				Total:    1,
 				OnlineN:  1,
-				Machines: []adminMachineView{{M: m, Endpoints: []machineEndpoint{{ID: 1, Name: "paris"}, {ID: 2, Name: "lyon"}}, SelectedIDs: map[int64]bool{1: true}, Online: true}},
+				Machines: []adminMachineView{{M: m, Endpoints: []machineEndpoint{{ID: 1, Name: "paris", HasPSK: true}, {ID: 2, Name: "lyon"}}, SelectedIDs: map[int64]bool{1: true}, Online: true, PSKN: 1}},
 			}},
-			AllEndpoints: []*store.Endpoint{ep},
-			SuggestedIP:  "10.0.0.6",
-			TotalPending: 1,
-			CSRF:         "tok",
+			AllEndpoints:    []*store.Endpoint{ep},
+			SuggestedIP:     "10.0.0.6",
+			TotalPending:    1,
+			PSKEnabled:      true,
+			LinksWithoutPSK: 3,
+			CSRF:            "tok",
 		},
 		"admin_endpoints": struct {
 			Endpoints []endpointAdminView
 			BaseURL   string
 		}{
-			[]endpointAdminView{{E: ep, ExpectedN: 2, HasReport: true, ReportFresh: true, LastReport: time.Now()}},
+			[]endpointAdminView{{E: ep, ExpectedN: 2, HasReport: true, ReportFresh: true, LastReport: time.Now(), WithoutPSK: 1}},
 			"https://wg.example.com",
 		},
 		"admin_audit": auditPage{
@@ -87,17 +86,18 @@ func TestTemplatesExecute(t *testing.T) {
 		Missing:     1,
 		Unlinked:    2,
 		Extra:       1,
+		PSKDrift:    2,
 		Series:      []int64{10, 50, 30, 80, 20, 60},
 		Peers: []peerStatus{
-			{Name: "laptop", Icon: "laptop", Owner: "Alice Adams", OwnerUID: "alice", HasPhoto: true, Address: "10.0.0.5", State: statePeerOnline, RemoteEndpoint: "203.0.113.5:1234", HubAllowedIPs: "10.0.0.5/32", LastHandshake: time.Now(), RX: 1024, TX: 2048, RxRate: 1500, TxRate: 800},
-			{Name: "desktop", Icon: "desktop", Owner: "Alice Adams", OwnerUID: "alice", HasPhoto: true, SameOwnerAsPrev: true, Address: "10.0.0.6", State: statePeerOffline, HubAllowedIPs: "10.0.0.99/32", AddrMismatch: true},
+			{Name: "laptop", Icon: "laptop", Owner: "Alice Adams", OwnerUID: "alice", HasPhoto: true, Address: "10.0.0.5", State: statePeerOnline, RemoteEndpoint: "203.0.113.5:1234", HubAllowedIPs: "10.0.0.5/32", LastHandshake: time.Now(), RX: 1024, TX: 2048, RxRate: 1500, TxRate: 800, PSK: pskApplied},
+			{Name: "desktop", Icon: "desktop", Owner: "Alice Adams", OwnerUID: "alice", HasPhoto: true, SameOwnerAsPrev: true, Address: "10.0.0.6", State: statePeerOffline, HubAllowedIPs: "10.0.0.99/32", AddrMismatch: true, PSK: pskNotApplied},
 			{Name: "tablet", Icon: "tablet", Owner: "bob", OwnerUID: "bob", Address: "10.0.0.7", State: statePeerUnlinked, HubAllowedIPs: "10.0.0.7/32"},
 			{Name: "phone", Icon: "phone", Owner: "bob", OwnerUID: "bob", SameOwnerAsPrev: true, State: statePeerUnlinked, Pending: true, HubAllowedIPs: "10.0.0.8/32"},
 			{Name: "(unknown)", PublicKey: "0BcD/eFgHiJkLmNoPqRsTuVwXyZ0123456789abcd=", State: statePeerExtra, RemoteEndpoint: "198.51.100.7:51820", HubAllowedIPs: "10.0.0.200/32"},
 		},
 	}}
 	dash := dashboardView{
-		Machines: []machineView{{M: m, Endpoints: []*store.Endpoint{ep}, Online: true, LastHandshake: time.Now()}},
+		Machines: []machineView{{M: m, Endpoints: []*store.Endpoint{ep}, Online: true, LastHandshake: time.Now(), MissingPSK: 1}},
 		CSRF:     "tok",
 	}
 	if err := partialTmpls["dashboard_list"].ExecuteTemplate(io.Discard, "dashboard_list", dash); err != nil {

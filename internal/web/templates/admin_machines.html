@@ -6,6 +6,12 @@
       <span class="h-2 w-2 rounded-full bg-amber-500"></span>{{.Data.TotalPending}} pending approval{{if gt .Data.TotalPending 1}}s{{end}}
     </span>
   {{end}}
+  {{if .Data.LinksWithoutPSK}}
+    <span class="inline-flex items-center gap-1.5 text-sm rounded-full bg-orange-100 text-orange-800 px-3 py-1 cursor-help"
+          title="Links of active machines without a preshared key. {{if .Data.PSKEnabled}}Each user updates their configuration to migrate theirs; require_psk can be turned on once this reaches 0.{{else}}Set psk_key to start generating preshared keys.{{end}}">
+      {{.Data.LinksWithoutPSK}} link{{if gt .Data.LinksWithoutPSK 1}}s{{end}} without PSK
+    </span>
+  {{end}}
 </div>
 
 <details class="group rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs mb-6 overflow-hidden bg-white dark:bg-slate-900">

@@ -42,7 +42,20 @@ type peerStatus struct {
 	TX              int64
 	RxRate          int64 // bytes/s, from the last two reports
 	TxRate          int64
+	// PSK compares the preshared key the portal expects on this link with what
+	// the hub reports, for an expected peer the hub carries: "" when they agree
+	// on no key, pskApplied when both have one, pskNotApplied when the portal
+	// has a key the hub has not taken yet (the agent has not run, or does not
+	// reconcile), pskUnexpected when the hub has a key the portal does not.
+	PSK string
 }
+
+// Values of peerStatus.PSK.
+const (
+	pskApplied    = "applied"
+	pskNotApplied = "not-applied"
+	pskUnexpected = "unexpected"
+)
 
 type endpointStatus struct {
 	E           *store.Endpoint
@@ -54,6 +67,7 @@ type endpointStatus struct {
 	Unlinked    int
 	Extra       int
 	OnlineN     int
+	PSKDrift    int     // expected peers whose PSK differs from the hub's (see peerStatus.PSK)
 	Series      []int64 // recent total throughput (bytes/s) for the sparkline
 }
 
@@ -92,6 +106,11 @@ func (s *Server) buildStatus() ([]endpointStatus, error) {
 	// runs on every status poll (and every /metrics scrape), and each query goes
 	// through the single serialized SQLite connection.
 	profiles, err := s.store.AllUserProfileMetas()
+	if err != nil {
+		return nil, err
+	}
+	// Which links hold a preshared key; presence only, nothing is decrypted.
+	withPSK, err := s.store.PSKLinks("")
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +170,16 @@ func (s *Server) buildStatus() ([]endpointStatus, error) {
 				ps.RemoteEndpoint = p.RemoteEndpoint
 				ps.HubAllowedIPs = p.AllowedIPs
 				ps.AddrMismatch = m.Address != "" && p.AllowedIPs != "" && !allowedCovers(p.AllowedIPs, m.Address)
+				switch expect := withPSK[m.ID][e.ID]; {
+				case expect && p.HasPSK:
+					ps.PSK = pskApplied
+				case expect:
+					ps.PSK = pskNotApplied
+					es.PSKDrift++
+				case p.HasPSK:
+					ps.PSK = pskUnexpected
+					es.PSKDrift++
+				}
 				if online(p.LastHandshake) {
 					ps.State = statePeerOnline
 					es.OnlineN++

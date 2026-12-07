@@ -74,6 +74,7 @@
       <div class="text-sm text-slate-500 dark:text-slate-400 font-mono mt-0.5">{{$e.HostPort}}</div>
     </div>
     <span class="shrink-0 text-xs rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-1">{{$ev.ExpectedN}} peer{{if ne $ev.ExpectedN 1}}s{{end}}</span>
+    {{if $ev.WithoutPSK}}<span class="shrink-0 text-xs rounded-full bg-orange-100 text-orange-800 px-2 py-1 cursor-help" title="Expected peers whose link has no preshared key yet">{{$ev.WithoutPSK}} without PSK</span>{{end}}
   </div>
 
   <dl class="mt-3 text-sm space-y-1">

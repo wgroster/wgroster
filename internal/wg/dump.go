@@ -52,6 +52,10 @@ func ParseDump(raw string) []store.StatusPeer {
 
 		var p store.StatusPeer
 		p.PublicKey = f[0]
+		// The second field is the preshared key itself (or "(none)"). Only its
+		// presence is kept: the key must never reach the database or a log.
+		// Agents that mask it send another placeholder, which counts as present.
+		p.HasPSK = f[1] != "(none)"
 		if f[2] != "(none)" {
 			p.RemoteEndpoint = f[2]
 		}

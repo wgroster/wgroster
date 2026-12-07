@@ -8,11 +8,17 @@ import (
 	"strings"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/wgroster/wgroster/internal/psk"
 )
 
 // Store wraps the database connection.
 type Store struct {
 	db *sql.DB
+	// psk encrypts the preshared keys of machine-endpoint links. nil when no
+	// psk_key is configured: no key is generated then, and reading one that is
+	// stored fails rather than silently yielding a config without it.
+	psk *psk.Cipher
 }
 
 const schema = `
@@ -67,6 +73,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_machine_address
 CREATE TABLE IF NOT EXISTS machine_endpoint (
   machine_id  INTEGER NOT NULL REFERENCES machine(id) ON DELETE CASCADE,
   endpoint_id INTEGER NOT NULL REFERENCES endpoint(id) ON DELETE CASCADE,
+  -- WireGuard preshared key of this machine-endpoint pair, AES-GCM encrypted
+  -- with the configured psk_key (never in clear). Empty: the link has none.
+  psk         TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (machine_id, endpoint_id)
 );
 
@@ -78,6 +87,9 @@ CREATE TABLE IF NOT EXISTS status_peer (
   tx              INTEGER NOT NULL DEFAULT 0,
   remote_endpoint TEXT NOT NULL DEFAULT '',
   allowed_ips     TEXT NOT NULL DEFAULT '',
+  -- Whether the hub reported a preshared key for this peer. Only the flag is
+  -- kept: the dump carries the key itself, which is never stored from there.
+  has_psk         INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint_id, public_key)
 );
 
@@ -203,6 +215,8 @@ func Open(path string) (*Store, error) {
 		`ALTER TABLE machine ADD COLUMN icon TEXT NOT NULL DEFAULT 'desktop'`,
 		`ALTER TABLE machine ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE machine ADD COLUMN dormant_since INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE machine_endpoint ADD COLUMN psk TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE status_peer ADD COLUMN has_psk INTEGER NOT NULL DEFAULT 0`,
 	} {
 		if _, err := db.Exec(stmt); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			db.Close()

@@ -185,6 +185,8 @@ Copy `config.example.yaml` to `config.yaml` and adjust it. Key fields:
   (0 = keep forever).
 - `orphan_grace_days`, `orphan_action` — directory offboarding check
   (0 = off); see [Offboarding](#offboarding).
+- `psk_key`, `require_psk` — WireGuard preshared keys, encrypted at rest with
+  `psk_key` (or `WG_PSK_KEY`); see [Preshared keys](#preshared-keys-post-quantum-protection).
 - `metrics_token`, `alert_webhook_url`, `geoip_db` / `geoip_asn_db`,
   `cookie_secure`, `trusted_proxy` — see the sections below.
 
@@ -255,7 +257,9 @@ wgroster alerts on it centrally via `wg_last_report_age_seconds` (see
 [Monitoring & alerting](#monitoring--alerting)).
 
 Or do it by hand (the ready-made commands and token are on the **Endpoints**
-admin page):
+admin page). Note that a raw `wg show dump` holds the hub's private key and the
+peers' preshared keys; the agent masks both before uploading, a hand-made push
+does not:
 
 ```sh
 wg show all dump | curl -s -H "Authorization: Bearer <TOKEN>" \
@@ -281,7 +285,69 @@ curl -s -H "Authorization: Bearer <TOKEN>" \
   "https://wgroster.example.com/api/endpoints/<ID>/config" > /etc/wireguard/wg0.conf
 ```
 
-Then fill in the private key and `wg-quick up wg0`.
+Then fill in the private key and `wg-quick up wg0`. The file carries the
+preshared keys of the peers that have one: keep it `0600`.
+
+## Preshared keys (post-quantum protection)
+
+WireGuard can mix a **preshared key** (PSK) into its handshake, next to the
+Curve25519 key exchange. An attacker who records the VPN traffic today and
+breaks Curve25519 later with a quantum computer ("harvest now, decrypt later")
+still cannot decrypt it without the PSK. wgroster generates one PSK **per link**
+— per machine and endpoint pair, 32 random bytes in the `wg genpsk` format — so
+a key that leaks exposes one link, not the others of that machine. It writes
+the PSK on both sides: in the `[Peer]` of the concentrator in the machine's
+`.conf`/QR code, and in the `[Peer]` of the machine in the concentrator's
+`wg0.conf` and in `expected-peers` (`format=wg` and JSON; `format=tsv` carries
+no key).
+
+**Turning it on.** Set `psk_key` (32 bytes, `openssl rand -base64 32`), or the
+`WG_PSK_KEY` environment variable, which takes precedence and keeps the key out
+of the config file. The PSKs are encrypted with it (AES-256-GCM, each bound to
+its link) before they reach the database, so the database or a backup alone
+does not reveal them. Keep `psk_key` **out of the backups of the database** and
+store it like any other secret: without it the stored PSKs are lost, and
+wgroster refuses to start when the database holds PSKs it cannot decrypt (no
+key, or the wrong one) rather than serving configs without them.
+
+Once `psk_key` is set, **every new link gets a PSK**: new machines, and
+endpoints added to an existing machine (the device imports a new config for a
+new `[Peer]` anyway). Adopting or linking a peer from the status page is the
+exception: that peer already runs on the hub without a PSK, so it keeps running
+without one until it is migrated.
+
+**Migrating existing machines, link by link.** A PSK must be the same on both
+sides of a pair — one side with a PSK and the other without one is a failed
+handshake — but each pair is independent, so a concentrator carries peers with
+and without PSK side by side and there is no flag day. Existing links keep
+working without a PSK. Users see *Configuration update available* on their
+machines; **Update my configuration**, on the machine's configuration page,
+generates the PSKs of its links and shows the new `.conf`/QR code at once. From
+the agents' next run, the concentrators expect the PSK, and the device's old
+config stops connecting: **there is a short interruption until the user imports
+the new config**, which the page tells them to do right away. Administrators
+can run the same action from a machine's **Config** page. **Rotate preshared
+keys** on the same page replaces all of a machine's PSKs with the same flow.
+
+The admin views track the migration: the machines page counts the *links
+without PSK* and shows `PSK: yes / partial / no` per machine, with a `*` on the
+endpoints of the links that have none; the endpoints page counts them per hub.
+The status page compares each link with what the hub reports in `wg show dump`:
+*PSK not applied* means the portal has a PSK the hub does not use yet — the
+agent has not run since, or does not reconcile.
+
+**The agents must run with `WG_RECONCILE=1`** to receive the PSKs: the hub
+learns them only from `expected-peers`. With `WG_RECONCILE=0` a migrated link
+stops working, and stays down, until you update the hub by hand. The agent
+masks the PSKs (and the hub's private key) in the dump it uploads; wgroster
+only records whether a peer has a PSK.
+
+**Enforcing it.** Once the machines page shows no link without PSK, set
+`require_psk: true`. wgroster then refuses to produce a config or an expected
+peer without a PSK: such a machine is left out of the concentrators'
+`wg0.conf` and `expected-peers` (a comment in the list counts them), and its
+config page only offers the update. `require_psk` needs `psk_key`. Links
+created by adopting a peer get a PSK too in this mode.
 
 ## Offboarding
 
@@ -422,7 +488,9 @@ as a formula are prefixed with `'`.
       `X-Forwarded-For` (correct client IPs and login rate-limiting).
 - [ ] Set `metrics_token` for Prometheus.
 - [ ] Set `orphan_grace_days` so departed accounts stop being valid peers.
-- [ ] Back up the SQLite database.
+- [ ] Set `psk_key` (or `WG_PSK_KEY`), run the agents with `WG_RECONCILE=1`,
+      migrate the machines, then set `require_psk: true`.
+- [ ] Back up the SQLite database — and `psk_key`, separately.
 
 Reverse proxy examples — Caddy:
 
@@ -460,7 +528,9 @@ docker compose exec wgroster wgroster -config /config/config.yaml \
 
 The target must not exist yet (an existing file is never overwritten), and the
 copy is created `0600`: it holds the same upload tokens and password hashes as
-the live database. To restore, stop the portal and put the copy back in place
+the live database. The preshared keys in it are encrypted with `psk_key`, which
+is not in the database: back that key up separately, or the restored PSKs
+cannot be read. To restore, stop the portal and put the copy back in place
 of `database:`.
 
 ## Development

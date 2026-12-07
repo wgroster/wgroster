@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/wgroster/wgroster/internal/psk"
 )
 
 // defaultMaxPendingPerUser applies when max_pending_per_user is not set.
@@ -135,6 +137,18 @@ type Config struct {
 	// only records and reports it, "disable" also takes it out of service, which
 	// drops it from the expected peer list on every concentrator.
 	DormantAction string `yaml:"dormant_action"`
+
+	// PSKKey encrypts the WireGuard preshared keys stored in the database (32
+	// bytes, hex or base64). It belongs in the configuration or the WG_PSK_KEY
+	// environment variable, never next to the database: a stolen database or
+	// backup alone must not yield the keys. Unset: no preshared key is
+	// generated, and links keep working without one.
+	PSKKey string `yaml:"psk_key"`
+	// PSKKeyBytes is the decoded PSKKey (nil when unset).
+	PSKKeyBytes []byte `yaml:"-"`
+	// RequirePSK refuses to produce a machine config or an expected peer
+	// without a preshared key. Turn it on once every link has been migrated.
+	RequirePSK bool `yaml:"require_psk"`
 }
 
 // Orphan action values for OrphanAction.
@@ -335,6 +349,19 @@ func Load(path string) (*Config, error) {
 	}
 	if c.DormantAction != DormantFlag && c.DormantAction != DormantDisable {
 		return nil, fmt.Errorf("invalid dormant_action %q: use %q or %q", c.DormantAction, DormantFlag, DormantDisable)
+	}
+	if v := os.Getenv("WG_PSK_KEY"); v != "" {
+		c.PSKKey = v
+	}
+	if c.PSKKey != "" {
+		k, err := psk.ParseKey(c.PSKKey)
+		if err != nil {
+			return nil, fmt.Errorf("invalid psk_key: %w", err)
+		}
+		c.PSKKeyBytes = k
+	}
+	if c.RequirePSK && c.PSKKeyBytes == nil {
+		return nil, fmt.Errorf("require_psk needs psk_key (or WG_PSK_KEY) to generate and read preshared keys")
 	}
 	// The check asks the directory whether a uid still exists, so it cannot run
 	// without one. Fail loudly rather than silently never running.

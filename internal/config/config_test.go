@@ -32,6 +32,7 @@ func load(t *testing.T, yaml string) (*Config, error) {
 	t.Helper()
 	// A key in the environment would override what the document declares.
 	t.Setenv("WG_SESSION_KEY", "")
+	t.Setenv("WG_PSK_KEY", "")
 	return Load(write(t, yaml))
 }
 
@@ -296,5 +297,35 @@ func TestOrphanGraceDaysRejectsNegative(t *testing.T) {
 	_, err := load(t, minimal+"\norphan_grace_days: -1\n")
 	if err == nil || !strings.Contains(err.Error(), "orphan_grace_days") {
 		t.Fatalf("err = %v, want an orphan_grace_days error", err)
+	}
+}
+
+func TestPSKKey(t *testing.T) {
+	hexKey := strings.Repeat("ab", 32)
+	c, err := load(t, minimal)
+	if err != nil || c.PSKKeyBytes != nil || c.RequirePSK {
+		t.Fatalf("no psk_key: keys %v, require %v, err %v — want preshared keys off", c.PSKKeyBytes != nil, c.RequirePSK, err)
+	}
+
+	c, err = load(t, minimal+"psk_key: \""+hexKey+"\"\nrequire_psk: true\n")
+	if err != nil || len(c.PSKKeyBytes) != 32 || !c.RequirePSK {
+		t.Fatalf("hex psk_key: %v", err)
+	}
+
+	// The environment wins over the file, so the key can stay out of it.
+	t.Setenv("WG_SESSION_KEY", "")
+	t.Setenv("WG_PSK_KEY", "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s=")
+	c, err = Load(write(t, minimal+"psk_key: \""+hexKey+"\"\n"))
+	if err != nil || c.PSKKeyBytes[0] != 0xab {
+		t.Fatalf("WG_PSK_KEY: %v", err)
+	}
+
+	for name, doc := range map[string]string{
+		"short key":           minimal + "psk_key: \"abcd\"\n",
+		"require without key": minimal + "require_psk: true\n",
+	} {
+		if _, err := load(t, doc); err == nil {
+			t.Errorf("%s: loaded, want an error", name)
+		}
 	}
 }

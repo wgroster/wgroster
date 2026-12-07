@@ -109,6 +109,20 @@ dormant_days: 0
 # portal that was down for a week) must not be read as an idle fleet.
 dormant_action: "flag"
 
+# WireGuard preshared keys (post-quantum protection of the handshake). When set,
+# every new machine-endpoint link gets its own preshared key, written into both
+# the machine's config and the concentrator's peer list; existing links migrate
+# one by one when their user clicks "Update my configuration". The keys are
+# stored encrypted with this key (32 bytes: openssl rand -base64 32). Keep it
+# out of the database backups, and prefer the WG_PSK_KEY environment variable,
+# which overrides it. The agents must run with WG_RECONCILE=1 to apply the keys.
+# Leave empty to keep preshared keys off.
+psk_key: ""
+# Refuse to produce a machine config or an expected peer without a preshared
+# key. Turn it on once the admin machines page shows no link without PSK.
+# Requires psk_key.
+require_psk: false
+
 # LDAP is optional when local_admin is configured.
 ldap:
   # OpenLDAP server URL.

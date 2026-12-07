@@ -233,8 +233,9 @@
       var conf = "[Interface]\nPrivateKey = " + priv + "\nAddress = " + d.address + "\n";
       if (d.dns) conf += "DNS = " + d.dns + "\n";
       if (d.mtu) conf += "MTU = " + d.mtu + "\n";
-      conf += "\n[Peer]\nPublicKey = " + d.peer.public_key + "\nEndpoint = " + d.peer.endpoint +
-        "\nAllowedIPs = " + d.peer.allowed_ips + "\n";
+      conf += "\n[Peer]\nPublicKey = " + d.peer.public_key + "\n";
+      if (d.peer.preshared_key) conf += "PresharedKey = " + d.peer.preshared_key + "\n";
+      conf += "Endpoint = " + d.peer.endpoint + "\nAllowedIPs = " + d.peer.allowed_ips + "\n";
       if (d.peer.persistent_keepalive) conf += "PersistentKeepalive = " + d.peer.persistent_keepalive + "\n";
 
       var res = document.getElementById("enroll-result");

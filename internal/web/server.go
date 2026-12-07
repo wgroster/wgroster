@@ -127,6 +127,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /machines/{id}", s.user(s.handleEditMachine))
 	mux.HandleFunc("GET /machines/{id}/config", s.user(s.handleMachineConfig))
 	mux.HandleFunc("POST /machines/{id}/delete", s.user(s.handleDeleteMachine))
+	mux.HandleFunc("POST /machines/{id}/psk", s.user(s.handleMachinePSK))
 	mux.HandleFunc("GET /avatar/{uid}", s.user(s.handleAvatar))
 
 	// Admin area.

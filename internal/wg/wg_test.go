@@ -37,6 +37,9 @@ func TestParseDumpSingleInterface(t *testing.T) {
 	if !peers[1].LastHandshake.IsZero() {
 		t.Error("expected zero handshake for never-connected peer")
 	}
+	if peers[0].HasPSK || peers[1].HasPSK {
+		t.Error("a (none) preshared key must not count as one")
+	}
 }
 
 func TestParseDumpAllInterfaces(t *testing.T) {
@@ -52,6 +55,9 @@ func TestParseDumpAllInterfaces(t *testing.T) {
 	}
 	if peers[0].PublicKey != "cClientPubKeycClientPubKeycClientPubKeycCli=" {
 		t.Errorf("unexpected public key %q", peers[0].PublicKey)
+	}
+	if !peers[0].HasPSK {
+		t.Error("the peer reports a preshared key; HasPSK should be set")
 	}
 }
 
@@ -109,7 +115,7 @@ func TestClientConfig(t *testing.T) {
 		{Name: "paris", PublicKey: "PARpubkey", HostPort: "vpn-par:51820", AllowedIPs: "192.168.1.0/24", DNS: "10.0.0.1", PersistentKeepalive: 25},
 		{Name: "nyc", PublicKey: "NYCpubkey", HostPort: "vpn-nyc:51820", AllowedIPs: "192.168.2.0/24"},
 	}
-	conf := ClientConfig(m, eps)
+	conf := ClientConfig(m, eps, nil)
 
 	for _, want := range []string{
 		"Address = 10.0.0.5/32",
@@ -135,7 +141,7 @@ func TestConcentratorConfig(t *testing.T) {
 		{Name: "laptop", OwnerUID: "alice", PublicKey: "LAPpubkey", Address: "10.76.1.5"},
 		{Name: "phone", OwnerUID: "bob", PublicKey: "PHOpubkey", Address: "10.76.1.6/32"},
 	}
-	conf := ConcentratorConfig(e, machines)
+	conf := ConcentratorConfig(e, machines, nil)
 
 	for _, want := range []string{
 		"[Interface]",
@@ -168,8 +174,8 @@ func TestConfigCommentsCannotInjectDirectives(t *testing.T) {
 	m := &store.Machine{Name: evil, OwnerUID: "bob\nDNS = 1.1.1.1", PublicKey: "p=", Address: "10.0.0.5"}
 
 	for name, conf := range map[string]string{
-		"concentrator": ConcentratorConfig(e, []*store.Machine{m}),
-		"client":       ClientConfig(m, []*store.Endpoint{e}),
+		"concentrator": ConcentratorConfig(e, []*store.Machine{m}, nil),
+		"client":       ClientConfig(m, []*store.Endpoint{e}, nil),
 	} {
 		for _, line := range strings.Split(conf, "\n") {
 			for _, injected := range []string{"AllowedIPs = 0.0.0.0/0", "PostUp", "DNS = 1.1.1.1"} {
@@ -177,6 +183,49 @@ func TestConfigCommentsCannotInjectDirectives(t *testing.T) {
 					t.Errorf("%s config: injected line %q", name, line)
 				}
 			}
+		}
+	}
+}
+
+func TestConfigsCarryThePresharedKeyOfEachPair(t *testing.T) {
+	const pskParis = "UGFyaXNQcmVzaGFyZWRLZXlQYXJpc1ByZXNoYXJlZEs="
+	m := &store.Machine{ID: 7, Name: "laptop", OwnerUID: "alice", Address: "10.0.0.5", PublicKey: "LAPpubkey"}
+	paris := &store.Endpoint{ID: 1, Name: "paris", PublicKey: "PARpubkey", HostPort: "vpn-par:51820"}
+	nyc := &store.Endpoint{ID: 2, Name: "nyc", PublicKey: "NYCpubkey", HostPort: "vpn-nyc:51820"}
+
+	// Only the paris link has a key: its [Peer] carries it, nyc stays as before.
+	client := ClientConfig(m, []*store.Endpoint{paris, nyc}, map[int64]string{paris.ID: pskParis})
+	sections := strings.Split(client, "[Peer]")
+	if len(sections) != 3 {
+		t.Fatalf("expected 2 peers:\n%s", client)
+	}
+	if !strings.Contains(sections[1], "PublicKey = PARpubkey\nPresharedKey = "+pskParis+"\n") {
+		t.Errorf("paris peer lacks its preshared key:\n%s", sections[1])
+	}
+	if strings.Contains(sections[2], "PresharedKey") {
+		t.Errorf("nyc has no key, yet its peer has a PresharedKey line:\n%s", sections[2])
+	}
+
+	hub := ConcentratorConfig(paris, []*store.Machine{m}, map[int64]string{m.ID: pskParis})
+	if !strings.Contains(hub, "PresharedKey = "+pskParis+"\n") {
+		t.Errorf("concentrator config lacks the machine's preshared key:\n%s", hub)
+	}
+	if hub := ConcentratorConfig(nyc, []*store.Machine{m}, nil); strings.Contains(hub, "PresharedKey") {
+		t.Errorf("a link without a key must have no PresharedKey line:\n%s", hub)
+	}
+}
+
+// A damaged key must never reach a config line: it could carry a directive.
+func TestMalformedPresharedKeyIsNotWritten(t *testing.T) {
+	m := &store.Machine{ID: 7, Name: "laptop", Address: "10.0.0.5", PublicKey: "LAPpubkey"}
+	e := &store.Endpoint{ID: 1, Name: "paris", PublicKey: "PARpubkey", HostPort: "vpn-par:51820"}
+	bad := "x\nPostUp = id"
+	for name, conf := range map[string]string{
+		"client":       ClientConfig(m, []*store.Endpoint{e}, map[int64]string{e.ID: bad}),
+		"concentrator": ConcentratorConfig(e, []*store.Machine{m}, map[int64]string{m.ID: bad}),
+	} {
+		if strings.Contains(conf, "PresharedKey") || strings.Contains(conf, "PostUp") {
+			t.Errorf("%s config wrote a malformed key:\n%s", name, conf)
 		}
 	}
 }

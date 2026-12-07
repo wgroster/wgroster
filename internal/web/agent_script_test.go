@@ -18,6 +18,14 @@ import (
 // ("" when syncconf was not called), the script's stderr and its error.
 func runAgent(t *testing.T, peerList string) (applied, stderr string, err error) {
 	t.Helper()
+	applied, _, stderr, err = runAgentWithDump(t, peerList, "")
+	return applied, stderr, err
+}
+
+// runAgentWithDump is runAgent with "wg show" printing dump; it also returns
+// what the agent uploaded as status.
+func runAgentWithDump(t *testing.T, peerList, dump string) (applied, uploaded, stderr string, err error) {
+	t.Helper()
 	sh, lookErr := exec.LookPath("sh")
 	if lookErr != nil {
 		t.Skip("no sh available")
@@ -29,14 +37,19 @@ func runAgent(t *testing.T, peerList string) (applied, stderr string, err error)
 	}
 	peersFile := filepath.Join(dir, "peers")
 	appliedFile := filepath.Join(dir, "applied")
+	dumpFile := filepath.Join(dir, "dump")
+	uploadFile := filepath.Join(dir, "upload")
 	if err := os.WriteFile(peersFile, []byte(peerList), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dumpFile, []byte(dump), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	stubs := map[string]string{
 		// The status push reads the dump from stdin; the expected-peers pull
 		// prints the list.
-		"curl": `case "$*" in *expected-peers*) cat "$FAKE_PEERS" ;; *) cat >/dev/null ;; esac`,
-		"wg":   `if [ "$1" = syncconf ]; then cp "$3" "$FAKE_APPLIED"; fi`,
+		"curl": `case "$*" in *expected-peers*) cat "$FAKE_PEERS" ;; *) cat >"$FAKE_UPLOAD" ;; esac`,
+		"wg":   `case "$1" in show) cat "$FAKE_DUMP" ;; syncconf) cp "$3" "$FAKE_APPLIED" ;; esac`,
 	}
 	for name, body := range stubs {
 		//nolint:gosec // the stubs must be executable to stand in for curl and wg
@@ -50,6 +63,7 @@ func runAgent(t *testing.T, peerList string) (applied, stderr string, err error)
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"WG_PORTAL_URL=http://portal", "WG_ENDPOINT_ID=1", "WG_TOKEN=t", "WG_RECONCILE=1",
 		"FAKE_PEERS="+peersFile, "FAKE_APPLIED="+appliedFile,
+		"FAKE_DUMP="+dumpFile, "FAKE_UPLOAD="+uploadFile,
 	)
 	var errBuf strings.Builder
 	cmd.Stderr = &errBuf
@@ -57,7 +71,10 @@ func runAgent(t *testing.T, peerList string) (applied, stderr string, err error)
 	if b, readErr := os.ReadFile(appliedFile); readErr == nil {
 		applied = string(b)
 	}
-	return applied, errBuf.String(), err
+	if b, readErr := os.ReadFile(uploadFile); readErr == nil {
+		uploaded = string(b)
+	}
+	return applied, uploaded, errBuf.String(), err
 }
 
 // expectedPeersWG fetches the format=wg list of the endpoint as its agent would.
