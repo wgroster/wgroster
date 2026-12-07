@@ -131,6 +131,17 @@ func setupPSK(cfg *config.Config, st *store.Store) error {
 		}
 		st.SetPSKCipher(c)
 	}
+	if cfg.PSKKeyPreviousBytes != nil {
+		prev, err := psk.NewCipher(cfg.PSKKeyPreviousBytes)
+		if err != nil {
+			return err
+		}
+		n, err := st.ReencryptPSKs(prev)
+		if err != nil {
+			return fmt.Errorf("re-encrypt with the new psk_key: %w", err)
+		}
+		log.Printf("psk_key rotation: %d preshared key(s) re-encrypted with the new psk_key; remove psk_key_previous", n)
+	}
 	n, err := st.VerifyPSKs()
 	if err != nil {
 		return fmt.Errorf("%w; check psk_key / WG_PSK_KEY", err)

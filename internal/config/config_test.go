@@ -33,6 +33,7 @@ func load(t *testing.T, yaml string) (*Config, error) {
 	// A key in the environment would override what the document declares.
 	t.Setenv("WG_SESSION_KEY", "")
 	t.Setenv("WG_PSK_KEY", "")
+	t.Setenv("WG_PSK_KEY_PREVIOUS", "")
 	return Load(write(t, yaml))
 }
 
@@ -320,9 +321,17 @@ func TestPSKKey(t *testing.T) {
 		t.Fatalf("WG_PSK_KEY: %v", err)
 	}
 
+	t.Setenv("WG_PSK_KEY", "")
+	c, err = load(t, minimal+"psk_key: \""+hexKey+"\"\npsk_key_previous: \""+strings.Repeat("cd", 32)+"\"\n")
+	if err != nil || len(c.PSKKeyPreviousBytes) != 32 || c.PSKKeyPreviousBytes[0] != 0xcd {
+		t.Fatalf("psk_key_previous: %v", err)
+	}
+
 	for name, doc := range map[string]string{
-		"short key":           minimal + "psk_key: \"abcd\"\n",
-		"require without key": minimal + "require_psk: true\n",
+		"short key":            minimal + "psk_key: \"abcd\"\n",
+		"require without key":  minimal + "require_psk: true\n",
+		"previous without key": minimal + "psk_key_previous: \"" + hexKey + "\"\n",
+		"short previous":       minimal + "psk_key: \"" + hexKey + "\"\npsk_key_previous: \"abcd\"\n",
 	} {
 		if _, err := load(t, doc); err == nil {
 			t.Errorf("%s: loaded, want an error", name)

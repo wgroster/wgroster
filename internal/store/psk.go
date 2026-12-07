@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 
@@ -130,7 +131,16 @@ func (s *Store) GenerateMachinePSKs(machineID int64, rotate bool) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
+	n, err := s.generatePSKsTx(tx, machineID, rotate)
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
+}
 
+// generatePSKsTx is GenerateMachinePSKs inside the caller's transaction. It
+// needs a cipher; callers check PSKEnabled.
+func (s *Store) generatePSKsTx(tx *sql.Tx, machineID int64, rotate bool) (int, error) {
 	q := `SELECT endpoint_id FROM machine_endpoint WHERE machine_id=?`
 	if !rotate {
 		q += ` AND psk = ''`
@@ -162,7 +172,81 @@ func (s *Store) GenerateMachinePSKs(machineID int64, rotate bool) (int, error) {
 			return 0, err
 		}
 	}
-	return len(eids), tx.Commit()
+	return len(eids), nil
+}
+
+// rekeyOnNewPublicKey gives every link of a machine a fresh preshared key when
+// its public key changes. The device must import a new config for its new key
+// anyway, so the keys that travelled with the old one (in an old config file,
+// a backup of the old device) are retired at no extra cost. Without a cipher
+// it does nothing: links keep whatever they had.
+func (s *Store) rekeyOnNewPublicKey(tx *sql.Tx, machineID int64, oldKey, newKey string) error {
+	if oldKey == newKey || s.psk == nil {
+		return nil
+	}
+	_, err := s.generatePSKsTx(tx, machineID, true)
+	return err
+}
+
+// ReencryptPSKs re-encrypts with the current psk_key every stored key that
+// only the previous one opens, in one transaction, and returns how many it
+// rewrote. It is how psk_key is rotated: start once with the new key as
+// psk_key and the old one as psk_key_previous. The preshared keys themselves
+// do not change, so no device or concentrator is affected.
+func (s *Store) ReencryptPSKs(previous *psk.Cipher) (int, error) {
+	if s.psk == nil {
+		return 0, ErrNoPSKKey
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	type row struct {
+		mid, eid int64
+		sealed   string
+	}
+	rows, err := tx.Query(`SELECT machine_id, endpoint_id, psk FROM machine_endpoint WHERE psk <> ''`)
+	if err != nil {
+		return 0, err
+	}
+	var all []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.mid, &r.eid, &r.sealed); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		all = append(all, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+
+	n := 0
+	for _, r := range all {
+		ctx := linkContext(r.mid, r.eid)
+		if _, err := s.psk.Open(r.sealed, ctx); err == nil {
+			continue // already under the current key
+		}
+		key, err := previous.Open(r.sealed, ctx)
+		if err != nil {
+			// Neither key opens it: leave it for VerifyPSKs to report.
+			continue
+		}
+		sealed, err := s.psk.Seal(key, ctx)
+		if err != nil {
+			return 0, err
+		}
+		if _, err := tx.Exec(`UPDATE machine_endpoint SET psk=? WHERE machine_id=? AND endpoint_id=?`,
+			sealed, r.mid, r.eid); err != nil {
+			return 0, err
+		}
+		n++
+	}
+	return n, tx.Commit()
 }
 
 // VerifyPSKs decrypts every stored preshared key and returns how many there

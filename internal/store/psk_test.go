@@ -257,3 +257,86 @@ func TestNoKeyIsGeneratedWithoutACipher(t *testing.T) {
 		t.Errorf("err=%v, want ErrNoPSKKey", err)
 	}
 }
+
+func TestNewPublicKeyGetsFreshPSKs(t *testing.T) {
+	st, _, a, b := newPSKStore(t)
+	m := newMachine(t, st, "k1")
+	if err := st.ApproveExistingPeer(m.ID, "10.0.0.5", []int64{a.ID}, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetMachineEndpoints(m.ID, []int64{a.ID, b.ID}); err != nil {
+		t.Fatal(err)
+	}
+	start, _ := st.MachinePSKs(m.ID) // lyon keyed, paris not
+
+	// An edit that keeps the key keeps the preshared keys as they are.
+	if _, err := st.UpdateOwnMachine(m.ID, "renamed", "k1", "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	if same, _ := st.MachinePSKs(m.ID); len(same) != 1 || same[b.ID] != start[b.ID] {
+		t.Fatal("a rename changed the preshared keys")
+	}
+
+	// The owner's new key: every link gets a fresh one.
+	if _, err := st.UpdateOwnMachine(m.ID, "renamed", "k2", "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	owner, _ := st.MachinePSKs(m.ID)
+	if len(owner) != 2 || owner[b.ID] == start[b.ID] {
+		t.Fatalf("owner key change: %d key(s), lyon rotated=%v", len(owner), owner[b.ID] != start[b.ID])
+	}
+
+	// Same through the admin edit.
+	if err := st.UpdateMachineIdentity(m.ID, "renamed", "k3", "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	admin, _ := st.MachinePSKs(m.ID)
+	for eid, k := range owner {
+		if admin[eid] == k {
+			t.Errorf("admin key change kept the key of endpoint %d", eid)
+		}
+	}
+	if err := st.UpdateMachineIdentity(m.ID, "again", "k3", "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	if kept, _ := st.MachinePSKs(m.ID); kept[a.ID] != admin[a.ID] {
+		t.Error("an admin edit without a key change rotated the keys")
+	}
+}
+
+func TestReencryptPSKsRotatesTheEncryptionKey(t *testing.T) {
+	st, path, a, b := newPSKStore(t) // sealed with pskCipher(1)
+	m := newMachine(t, st, "k1")
+	if err := st.ApproveMachine(m.ID, "10.0.0.5", []int64{a.ID, b.ID}, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := st.MachinePSKs(m.ID)
+	st.Close()
+
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	again.SetPSKCipher(pskCipher(t, 2))
+	if _, err := again.VerifyPSKs(); err == nil {
+		t.Fatal("setup: the new key already opens the old rows")
+	}
+	n, err := again.ReencryptPSKs(pskCipher(t, 1))
+	if err != nil || n != 2 {
+		t.Fatalf("re-encrypt: n=%d err=%v", n, err)
+	}
+	if _, err := again.VerifyPSKs(); err != nil {
+		t.Fatalf("after rotation: %v", err)
+	}
+	after, _ := again.MachinePSKs(m.ID)
+	for eid, k := range before {
+		if after[eid] != k {
+			t.Error("rotating psk_key changed a preshared key: devices would break")
+		}
+	}
+	// Running it again (psk_key_previous left in place) is a no-op.
+	if n, err := again.ReencryptPSKs(pskCipher(t, 1)); err != nil || n != 0 {
+		t.Errorf("second run: n=%d err=%v", n, err)
+	}
+}

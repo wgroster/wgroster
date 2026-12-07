@@ -328,6 +328,8 @@ config stops connecting: **there is a short interruption until the user imports
 the new config**, which the page tells them to do right away. Administrators
 can run the same action from a machine's **Config** page. **Rotate preshared
 keys** on the same page replaces all of a machine's PSKs with the same flow.
+Changing a machine's public key also gives all its links fresh PSKs: the device
+imports a new config for its new key anyway.
 
 The admin views track the migration: the machines page counts the *links
 without PSK* and shows `PSK: yes / partial / no` per machine, with a `*` on the
@@ -341,6 +343,12 @@ learns them only from `expected-peers`. With `WG_RECONCILE=0` a migrated link
 stops working, and stays down, until you update the hub by hand. The agent
 masks the PSKs (and the hub's private key) in the dump it uploads; wgroster
 only records whether a peer has a PSK.
+
+**Rotating `psk_key`.** Set the new key as `psk_key` and the old one as
+`psk_key_previous` (or `WG_PSK_KEY_PREVIOUS`), and restart: the stored PSKs
+are re-encrypted with the new key at startup (the log says how many), then
+remove `psk_key_previous`. The PSKs themselves do not change, so no device or
+concentrator notices. Backups taken before the rotation still need the old key.
 
 **Enforcing it.** Once the machines page shows no link without PSK, set
 `require_psk: true`. wgroster then refuses to produce a config or an expected

@@ -118,6 +118,10 @@ dormant_action: "flag"
 # which overrides it. The agents must run with WG_RECONCILE=1 to apply the keys.
 # Leave empty to keep preshared keys off.
 psk_key: ""
+# To rotate psk_key: put the new key above, the old one here (or in
+# WG_PSK_KEY_PREVIOUS), restart once — the stored keys are re-encrypted — then
+# remove this line.
+# psk_key_previous: ""
 # Refuse to produce a machine config or an expected peer without a preshared
 # key. Turn it on once the admin machines page shows no link without PSK.
 # Requires psk_key.

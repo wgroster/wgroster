@@ -146,6 +146,12 @@ type Config struct {
 	PSKKey string `yaml:"psk_key"`
 	// PSKKeyBytes is the decoded PSKKey (nil when unset).
 	PSKKeyBytes []byte `yaml:"-"`
+	// PSKKeyPrevious rotates psk_key: set psk_key to the new key and this to
+	// the old one (or WG_PSK_KEY_PREVIOUS), start once, and the stored keys
+	// are re-encrypted with the new one. Remove it afterwards.
+	PSKKeyPrevious string `yaml:"psk_key_previous"`
+	// PSKKeyPreviousBytes is the decoded PSKKeyPrevious (nil when unset).
+	PSKKeyPreviousBytes []byte `yaml:"-"`
 	// RequirePSK refuses to produce a machine config or an expected peer
 	// without a preshared key. Turn it on once every link has been migrated.
 	RequirePSK bool `yaml:"require_psk"`
@@ -359,6 +365,19 @@ func Load(path string) (*Config, error) {
 			return nil, fmt.Errorf("invalid psk_key: %w", err)
 		}
 		c.PSKKeyBytes = k
+	}
+	if v := os.Getenv("WG_PSK_KEY_PREVIOUS"); v != "" {
+		c.PSKKeyPrevious = v
+	}
+	if c.PSKKeyPrevious != "" {
+		if c.PSKKeyBytes == nil {
+			return nil, fmt.Errorf("psk_key_previous needs psk_key: it re-encrypts the stored keys with psk_key")
+		}
+		k, err := psk.ParseKey(c.PSKKeyPrevious)
+		if err != nil {
+			return nil, fmt.Errorf("invalid psk_key_previous: %w", err)
+		}
+		c.PSKKeyPreviousBytes = k
 	}
 	if c.RequirePSK && c.PSKKeyBytes == nil {
 		return nil, fmt.Errorf("require_psk needs psk_key (or WG_PSK_KEY) to generate and read preshared keys")

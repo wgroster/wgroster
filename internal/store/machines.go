@@ -57,10 +57,29 @@ func (s *Store) GetMachine(id int64) (*Machine, error) {
 }
 
 // UpdateMachineIdentity updates a machine's name, public key and device icon.
+// A new public key gives every link a fresh preshared key (see
+// rekeyOnNewPublicKey).
 func (s *Store) UpdateMachineIdentity(id int64, name, publicKey, icon string) error {
-	_, err := s.db.Exec(`UPDATE machine SET name=?, public_key=?, icon=? WHERE id=?`,
-		name, publicKey, NormalizeIcon(icon), id)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var oldKey string
+	if err := tx.QueryRow(`SELECT public_key FROM machine WHERE id=?`, id).Scan(&oldKey); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE machine SET name=?, public_key=?, icon=? WHERE id=?`,
+		name, publicKey, NormalizeIcon(icon), id); err != nil {
+		return err
+	}
+	if err := s.rekeyOnNewPublicKey(tx, id, oldKey, publicKey); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // UpdateOwnMachine applies an owner's edit of a machine's name, public key and
@@ -68,7 +87,8 @@ func (s *Store) UpdateMachineIdentity(id int64, name, publicKey, icon string) er
 // it back to pending, in the same transaction: an active machine would
 // otherwise hand concentrators a key no administrator approved, and a disabled
 // one would come back into service with it on the next "enable". It reports
-// whether the machine was sent back for review.
+// whether the machine was sent back for review. A new public key also gives
+// every link a fresh preshared key (see rekeyOnNewPublicKey).
 func (s *Store) UpdateOwnMachine(id int64, name, publicKey, icon string) (requeued bool, err error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -85,6 +105,9 @@ func (s *Store) UpdateOwnMachine(id int64, name, publicKey, icon string) (requeu
 	}
 	if _, err := tx.Exec(`UPDATE machine SET name=?, public_key=?, icon=? WHERE id=?`,
 		name, publicKey, NormalizeIcon(icon), id); err != nil {
+		return false, err
+	}
+	if err := s.rekeyOnNewPublicKey(tx, id, oldKey, publicKey); err != nil {
 		return false, err
 	}
 	requeued = publicKey != oldKey && status != StatusPending
