@@ -135,7 +135,7 @@
       </div>
     </div>
 
-    <dialog id="edit-{{$m.M.ID}}" class="rounded-2xl p-0 w-[92vw] max-w-lg shadow-xl backdrop:bg-slate-900/40">
+    <dialog id="edit-{{$m.M.ID}}" class="rounded-2xl p-0 w-[92vw] max-w-lg shadow-xl backdrop:bg-slate-900/40 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
       <form method="post" action="/admin/machines/{{$m.M.ID}}">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -157,7 +157,7 @@
             <span class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Endpoints</span>
             <div class="flex flex-wrap gap-2">
               {{range $.AllEndpoints}}
-              <label class="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1 hover:bg-slate-50 cursor-pointer">
+              <label class="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
                 <input type="checkbox" name="endpoint_ids" value="{{.ID}}" {{if index $m.SelectedIDs .ID}}checked{{end}}
                        class="rounded-sm border-slate-300 text-emerald-600 focus:ring-emerald-500">
                 {{.Name}}
