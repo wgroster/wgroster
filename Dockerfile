@@ -1,5 +1,5 @@
 # Build stage.
-FROM golang:1.26.11 AS build
+FROM golang:1.26.12 AS build
 # Version baked into the binary; the release workflow passes the release tag.
 ARG VERSION=dev
 WORKDIR /src
