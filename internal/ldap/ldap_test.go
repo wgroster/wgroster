@@ -568,3 +568,36 @@ func TestFoldLogin(t *testing.T) {
 		t.Errorf("inner spaces: got %q", got)
 	}
 }
+
+// IsAdmin answers for users who never bind (OIDC sign-in): a service-account
+// or anonymous search of the admin group.
+func TestIsAdmin(t *testing.T) {
+	d := seeded(t)
+	a := New(baseCfg(d))
+	for uid, want := range map[string]bool{"alice": true, "bob": false} {
+		got, err := a.IsAdmin(uid)
+		if err != nil || got != want {
+			t.Errorf("IsAdmin(%q) = %v, %v; want %v", uid, got, err, want)
+		}
+	}
+	if binds := d.bindLog(); len(binds) != 0 {
+		t.Errorf("binds = %+v, want none without a service account", binds)
+	}
+
+	cfg := baseCfg(d)
+	cfg.SearchBindDN, cfg.SearchBindPassword = serviceDN, "svcpass"
+	if got, err := New(cfg).IsAdmin("alice"); err != nil || !got {
+		t.Errorf("IsAdmin with service account = %v, %v", got, err)
+	}
+	if binds := d.bindLog(); len(binds) != 1 || binds[0].dn != serviceDN {
+		t.Errorf("binds = %+v, want a single service-account bind", binds)
+	}
+
+	cfg = baseCfg(d)
+	cfg.AdminGroupDN = ""
+	if a := New(cfg); a.AdminCheckEnabled() {
+		t.Error("AdminCheckEnabled without admin_group_dn")
+	} else if _, err := a.IsAdmin("alice"); !errors.Is(err, ErrProfileUnavailable) {
+		t.Errorf("err = %v, want ErrProfileUnavailable", err)
+	}
+}

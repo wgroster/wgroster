@@ -23,7 +23,7 @@ func TestTemplatesExecute(t *testing.T) {
 	ep := &store.Endpoint{ID: 1, Name: "paris", HostPort: "vpn:51820", PublicKey: "k", UploadToken: "t"}
 
 	data := map[string]any{
-		"login": nil,
+		"login": loginOptions{Password: true, OIDCLabel: "Sign in with SSO"},
 		"dashboard": dashboardView{
 			Machines: []machineView{{M: m, Endpoints: []*store.Endpoint{ep}, Online: true, LastHandshake: time.Now()}},
 			CSRF:     "tok",

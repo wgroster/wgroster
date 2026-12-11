@@ -338,3 +338,55 @@ func TestPSKKey(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadOIDC(t *testing.T) {
+	t.Setenv("WG_OIDC_CLIENT_SECRET", "")
+	c, err := load(t, `
+session_key: "0123456789abcdef0123456789abcdef"
+base_url: "https://wg.example.com/"
+oidc:
+  issuer: "https://sso.example.com/realms/corp"
+  client_id: wgroster
+`)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	o := c.OIDC
+	if !o.Enabled() || o.RedirectURL != "https://wg.example.com/oidc/callback" ||
+		!slices.Equal(o.Scopes, []string{"profile", "email"}) || o.UsernameClaim != "preferred_username" ||
+		o.NameClaim != "name" || o.GroupsClaim != "groups" || o.ButtonLabel != "Sign in with SSO" {
+		t.Errorf("OIDC defaults not applied: %+v", o)
+	}
+
+	t.Setenv("WG_OIDC_CLIENT_SECRET", "from-env")
+	c, err = load(t, minimal+`
+oidc:
+  issuer: "https://sso.example.com"
+  client_id: wgroster
+  client_secret: from-file
+  redirect_url: "https://other.example.com/cb"
+`)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.OIDC.ClientSecret != "from-env" || c.OIDC.RedirectURL != "https://other.example.com/cb" {
+		t.Errorf("got secret %q, redirect %q", c.OIDC.ClientSecret, c.OIDC.RedirectURL)
+	}
+}
+
+func TestLoadOIDCInvalid(t *testing.T) {
+	t.Setenv("WG_OIDC_CLIENT_SECRET", "")
+	for name, tc := range map[string]struct{ yaml, want string }{
+		"no client id": {minimal + `base_url: "https://x"
+oidc: {issuer: "https://sso"}`, "client_id"},
+		"no base url": {minimal + `oidc: {issuer: "https://sso", client_id: c}`, "base_url"},
+		"bad issuer": {minimal + `base_url: "https://x"
+oidc: {issuer: "sso.example.com", client_id: c}`, "http(s) URL"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := load(t, tc.yaml); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want it to mention %q", err, tc.want)
+			}
+		})
+	}
+}

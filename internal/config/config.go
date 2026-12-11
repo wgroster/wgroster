@@ -98,6 +98,9 @@ type Config struct {
 	// LocalAdmin is an optional built-in administrator account, useful for
 	// bootstrap and testing without an LDAP server. Disabled when empty.
 	LocalAdmin LocalAdmin `yaml:"local_admin"`
+	// OIDC is an optional OpenID Connect single sign-on provider, offered next
+	// to the password form. Disabled when issuer is empty.
+	OIDC OIDC `yaml:"oidc"`
 
 	// SelfEnroll lets a logged-in user register a device that reserves an IP
 	// immediately (so a complete config/QR is built client-side on the spot);
@@ -197,6 +200,43 @@ type LocalAdmin struct {
 
 // Enabled reports whether the local admin account is configured.
 func (l LocalAdmin) Enabled() bool { return l.Username != "" }
+
+// OIDC holds the OpenID Connect single sign-on settings.
+type OIDC struct {
+	// Issuer is the provider's issuer URL (discovery is read from
+	// Issuer + "/.well-known/openid-configuration"). Empty disables OIDC.
+	Issuer string `yaml:"issuer"`
+	// ClientID / ClientSecret are the portal's client credentials at the
+	// provider. The secret may come from WG_OIDC_CLIENT_SECRET instead.
+	ClientID     string `yaml:"client_id"`
+	ClientSecret string `yaml:"client_secret"`
+	// RedirectURL is the callback registered at the provider. Default:
+	// base_url + "/oidc/callback".
+	RedirectURL string `yaml:"redirect_url"`
+	// Scopes requested in addition to "openid". Default: profile, email.
+	Scopes []string `yaml:"scopes"`
+	// UsernameClaim is the ID token claim used as the user's login, the key
+	// machines are owned by (default "preferred_username"). When LDAP is also
+	// configured it must hold the same value as the directory login, or one
+	// person becomes two owners.
+	UsernameClaim string `yaml:"username_claim"`
+	// NameClaim holds the display name (default "name").
+	NameClaim string `yaml:"name_claim"`
+	// GroupsClaim holds the user's groups (default "groups").
+	GroupsClaim string `yaml:"groups_claim"`
+	// AdminGroups makes members of any of these groups administrators. When
+	// empty and LDAP has an admin_group_dn, the directory decides instead;
+	// otherwise no OIDC user is an administrator.
+	AdminGroups []string `yaml:"admin_groups"`
+	// AllowedGroups, when set, restricts OIDC sign-in to members of any of
+	// these groups.
+	AllowedGroups []string `yaml:"allowed_groups"`
+	// ButtonLabel is the text of the sign-in button (default "Sign in with SSO").
+	ButtonLabel string `yaml:"button_label"`
+}
+
+// Enabled reports whether OIDC sign-in is configured.
+func (o OIDC) Enabled() bool { return o.Issuer != "" }
 
 // Configured reports whether the LDAP directory is usable for authentication.
 func (l LDAP) Configured() bool { return l.URL != "" && l.BindDNPattern != "" }
@@ -316,9 +356,13 @@ func Load(path string) (*Config, error) {
 		fmt.Fprintln(os.Stderr, "WARN: local_admin uses a clear-text password; set password_hash (wgroster -hash-password) outside of development")
 	}
 
+	if err := c.loadOIDC(); err != nil {
+		return nil, err
+	}
+
 	// At least one authentication source must be usable.
-	if !c.LDAP.Configured() && !c.LocalAdmin.Enabled() {
-		return nil, fmt.Errorf("no authentication configured: set ldap.url + ldap.bind_dn_pattern, or local_admin")
+	if !c.LDAP.Configured() && !c.LocalAdmin.Enabled() && !c.OIDC.Enabled() {
+		return nil, fmt.Errorf("no authentication configured: set ldap.url + ldap.bind_dn_pattern, local_admin, or oidc")
 	}
 
 	if c.LDAP.Configured() && !strings.HasPrefix(strings.ToLower(c.LDAP.URL), "ldaps://") && !c.LDAP.StartTLS {
@@ -388,4 +432,46 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("orphan_grace_days requires LDAP (ldap.url + ldap.bind_dn_pattern)")
 	}
 	return c, nil
+}
+
+// loadOIDC applies the OIDC defaults and validates the block.
+func (c *Config) loadOIDC() error {
+	o := &c.OIDC
+	if v := os.Getenv("WG_OIDC_CLIENT_SECRET"); v != "" {
+		o.ClientSecret = v
+	}
+	if !o.Enabled() {
+		return nil
+	}
+	if o.ClientID == "" {
+		return fmt.Errorf("oidc.issuer is set but oidc.client_id is not")
+	}
+	if !strings.HasPrefix(o.Issuer, "https://") && !strings.HasPrefix(o.Issuer, "http://") {
+		return fmt.Errorf("oidc.issuer must be an http(s) URL")
+	}
+	if strings.HasPrefix(o.Issuer, "http://") {
+		fmt.Fprintln(os.Stderr, "WARN: oidc.issuer is not HTTPS; tokens and client secret cross the network in clear text.")
+	}
+	if o.RedirectURL == "" {
+		if c.BaseURL == "" {
+			return fmt.Errorf("oidc needs base_url (or oidc.redirect_url) to build its callback URL")
+		}
+		o.RedirectURL = strings.TrimRight(c.BaseURL, "/") + "/oidc/callback"
+	}
+	if len(o.Scopes) == 0 {
+		o.Scopes = []string{"profile", "email"}
+	}
+	if o.UsernameClaim == "" {
+		o.UsernameClaim = "preferred_username"
+	}
+	if o.NameClaim == "" {
+		o.NameClaim = "name"
+	}
+	if o.GroupsClaim == "" {
+		o.GroupsClaim = "groups"
+	}
+	if o.ButtonLabel == "" {
+		o.ButtonLabel = "Sign in with SSO"
+	}
+	return nil
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/wgroster/wgroster/internal/geoip"
 	"github.com/wgroster/wgroster/internal/ipam"
 	"github.com/wgroster/wgroster/internal/ldap"
+	"github.com/wgroster/wgroster/internal/oidc"
 	"github.com/wgroster/wgroster/internal/store"
 )
 
@@ -32,6 +33,7 @@ type Server struct {
 	sess  *auth.Manager
 	pool  *ipam.Pool
 	geo   *geoip.Lookup
+	oidc  *oidc.Client // nil when OIDC sign-in is not configured
 
 	loginLimiter *limiter // per source IP
 	userLimiter  *limiter // per submitted username
@@ -52,7 +54,12 @@ func New(cfg *config.Config, st *store.Store, a *ldap.Authenticator, pool *ipam.
 	if err := loadTemplates(); err != nil {
 		return nil, err
 	}
+	var oc *oidc.Client
+	if cfg.OIDC.Enabled() {
+		oc = oidc.New(cfg.OIDC)
+	}
 	return &Server{
+		oidc:            oc,
 		cfg:             cfg,
 		store:           st,
 		auth:            a,
@@ -116,6 +123,8 @@ func (s *Server) Handler() http.Handler {
 	// Authentication.
 	mux.HandleFunc("GET /login", s.handleLoginForm)
 	mux.HandleFunc("POST /login", s.handleLogin)
+	mux.HandleFunc("GET /login/oidc", s.handleOIDCStart)
+	mux.HandleFunc("GET /oidc/callback", s.handleOIDCCallback)
 	mux.HandleFunc("POST /logout", s.user(s.handleLogout))
 	mux.HandleFunc("POST /account/password", s.user(s.handleChangePassword))
 

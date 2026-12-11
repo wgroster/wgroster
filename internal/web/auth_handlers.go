@@ -16,7 +16,21 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, "login", "Sign in", "", nil)
+	s.render(w, r, "login", "Sign in", "", s.loginOptions())
+}
+
+// loginOptions says which sign-in methods the login page offers.
+type loginOptions struct {
+	Password  bool   // LDAP or local admin: show the password form
+	OIDCLabel string // non-empty: show the SSO button with this label
+}
+
+func (s *Server) loginOptions() loginOptions {
+	o := loginOptions{Password: s.cfg.LDAP.Configured() || s.cfg.LocalAdmin.Enabled()}
+	if s.oidc != nil {
+		o.OIDCLabel = s.oidc.ButtonLabel()
+	}
+	return o
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {

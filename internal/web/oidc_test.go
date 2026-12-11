@@ -1,0 +1,308 @@
+package web
+
+import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/wgroster/wgroster/internal/config"
+	"github.com/wgroster/wgroster/internal/ipam"
+	"github.com/wgroster/wgroster/internal/ldap"
+	"github.com/wgroster/wgroster/internal/store"
+)
+
+// fakeIdP is a minimal OpenID provider: discovery, JWKS, and a token endpoint
+// that checks PKCE and returns an RS256 ID token with the claims under test.
+type fakeIdP struct {
+	t   *testing.T
+	srv *httptest.Server
+	key *rsa.PrivateKey
+
+	mu        sync.Mutex
+	claims    map[string]any // extra claims for the next token
+	badNonce  bool
+	challenge map[string]string // code -> PKCE challenge
+	nonce     map[string]string // code -> nonce
+}
+
+func newFakeIdP(t *testing.T) *fakeIdP {
+	t.Helper()
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &fakeIdP{t: t, key: k, challenge: map[string]string{}, nonce: map[string]string{}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{
+			"issuer":                                p.srv.URL,
+			"authorization_endpoint":                p.srv.URL + "/authorize",
+			"token_endpoint":                        p.srv.URL + "/token",
+			"jwks_uri":                              p.srv.URL + "/jwks",
+			"id_token_signing_alg_values_supported": []string{"RS256"},
+		})
+	})
+	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, r *http.Request) {
+		b64 := base64.RawURLEncoding.EncodeToString
+		json.NewEncoder(w).Encode(map[string]any{"keys": []any{map[string]any{
+			"kty": "RSA", "kid": "k1", "alg": "RS256", "use": "sig",
+			"n": b64(k.N.Bytes()), "e": b64(big.NewInt(int64(k.E)).Bytes()),
+		}}})
+	})
+	mux.HandleFunc("POST /token", p.token)
+	p.srv = httptest.NewServer(mux)
+	t.Cleanup(p.srv.Close)
+	return p
+}
+
+// authorize plays the user approving at the provider: it records what the
+// portal sent and returns the code the browser would bring back.
+func (p *fakeIdP) authorize(location string) (code, state string) {
+	p.t.Helper()
+	u, err := url.Parse(location)
+	if err != nil || !strings.HasPrefix(location, p.srv.URL+"/authorize") {
+		p.t.Fatalf("unexpected authorize redirect %q", location)
+	}
+	q := u.Query()
+	if q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") == "" || q.Get("nonce") == "" {
+		p.t.Fatalf("authorize request lacks PKCE or nonce: %s", u.RawQuery)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	code = "code-" + q.Get("state")[:8]
+	p.challenge[code] = q.Get("code_challenge")
+	p.nonce[code] = q.Get("nonce")
+	return code, q.Get("state")
+}
+
+func (p *fakeIdP) token(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	code := r.FormValue("code")
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	sum := sha256.Sum256([]byte(r.FormValue("code_verifier")))
+	if want, ok := p.challenge[code]; !ok || base64.RawURLEncoding.EncodeToString(sum[:]) != want {
+		http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
+		return
+	}
+	delete(p.challenge, code)
+	now := time.Now()
+	claims := map[string]any{
+		"iss": p.srv.URL, "aud": "wgroster", "sub": "sub-1",
+		"iat": now.Unix(), "exp": now.Add(time.Minute).Unix(), "nonce": p.nonce[code],
+	}
+	if p.badNonce {
+		claims["nonce"] = "something-else"
+	}
+	for k, v := range p.claims {
+		claims[k] = v
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"access_token": "at", "token_type": "Bearer", "expires_in": 60, "id_token": p.sign(claims),
+	})
+}
+
+func (p *fakeIdP) sign(claims map[string]any) string {
+	enc := func(v any) string {
+		b, _ := json.Marshal(v)
+		return base64.RawURLEncoding.EncodeToString(b)
+	}
+	in := enc(map[string]string{"alg": "RS256", "kid": "k1", "typ": "JWT"}) + "." + enc(claims)
+	h := sha256.Sum256([]byte(in))
+	sig, err := rsa.SignPKCS1v15(rand.Reader, p.key, crypto.SHA256, h[:])
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return in + "." + base64.RawURLEncoding.EncodeToString(sig)
+}
+
+// oidcServer builds a portal whose only sign-in method is the fake provider,
+// unless edit adds more.
+func oidcServer(t *testing.T, edit func(*config.Config)) (*Server, http.Handler, *fakeIdP) {
+	t.Helper()
+	idp := newFakeIdP(t)
+	st, err := store.Open(t.TempDir() + "/test.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	cfg := &config.Config{
+		SessionKey: "0123456789abcdef0123456789abcdef", VPNCIDR: config.CIDRList{"10.0.0.0/16"}, BaseURL: "http://x",
+		OIDC: config.OIDC{
+			Issuer: idp.srv.URL, ClientID: "wgroster", ClientSecret: "s", RedirectURL: "http://x/oidc/callback",
+			Scopes: []string{"profile"}, UsernameClaim: "preferred_username", NameClaim: "name",
+			GroupsClaim: "groups", AdminGroups: []string{"vpn-admins"}, ButtonLabel: "Sign in with Acme",
+		},
+	}
+	if edit != nil {
+		edit(cfg)
+	}
+	pool, _ := ipam.New(cfg.VPNCIDR...)
+	srv, err := New(cfg, st, ldap.New(cfg.LDAP), pool, nil, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return srv, srv.Handler(), idp
+}
+
+// oidcLogin runs the browser side of the flow and returns the callback response.
+// tamper may change the callback query before it is sent.
+func oidcLogin(t *testing.T, h http.Handler, idp *fakeIdP, tamper func(url.Values)) *httptest.ResponseRecorder {
+	t.Helper()
+	w := do(t, h, "GET", "/login/oidc", nil, nil)
+	if w.Code != http.StatusFound {
+		t.Fatalf("start: got %d (%s)", w.Code, w.Body)
+	}
+	code, state := idp.authorize(w.Header().Get("Location"))
+	q := url.Values{"code": {code}, "state": {state}}
+	if tamper != nil {
+		tamper(q)
+	}
+	return do(t, h, "GET", "/oidc/callback?"+q.Encode(), w.Result().Cookies(), nil)
+}
+
+func sessionOf(t *testing.T, srv *Server, w *httptest.ResponseRecorder) (uid, name string, admin, ok bool) {
+	t.Helper()
+	r := httptest.NewRequest("GET", "/", nil)
+	for _, c := range w.Result().Cookies() {
+		r.AddCookie(c)
+	}
+	sess, err := srv.sess.Read(r)
+	if err != nil {
+		return "", "", false, false
+	}
+	return sess.UID, sess.Name, sess.Admin, true
+}
+
+func TestOIDCLogin(t *testing.T) {
+	srv, h, idp := oidcServer(t, nil)
+	idp.claims = map[string]any{"preferred_username": "alice", "name": "Alice Example", "groups": []string{"staff", "vpn-admins"}}
+
+	w := oidcLogin(t, h, idp, nil)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/" {
+		t.Fatalf("callback: got %d to %q", w.Code, w.Header().Get("Location"))
+	}
+	uid, name, admin, ok := sessionOf(t, srv, w)
+	if !ok || uid != "alice" || name != "Alice Example" || !admin {
+		t.Fatalf("session = %q %q admin=%v ok=%v", uid, name, admin, ok)
+	}
+
+	// The flow cookie is single use: replaying the callback fails.
+	for _, c := range w.Result().Cookies() {
+		if c.Name == oidcFlowCookie && c.MaxAge >= 0 {
+			t.Fatalf("flow cookie not cleared: %+v", c)
+		}
+	}
+}
+
+func TestOIDCNonAdmin(t *testing.T) {
+	srv, h, idp := oidcServer(t, nil)
+	idp.claims = map[string]any{"preferred_username": "bob", "groups": "staff"}
+	w := oidcLogin(t, h, idp, nil)
+	uid, _, admin, ok := sessionOf(t, srv, w)
+	if !ok || uid != "bob" || admin {
+		t.Fatalf("session = %q admin=%v ok=%v", uid, admin, ok)
+	}
+}
+
+func TestOIDCRejected(t *testing.T) {
+	cases := []struct {
+		name   string
+		edit   func(*config.Config)
+		claims map[string]any
+		idp    func(*fakeIdP)
+		tamper func(url.Values)
+	}{
+		{name: "wrong state", tamper: func(q url.Values) { q.Set("state", "forged") }},
+		{name: "provider error", tamper: func(q url.Values) { q.Del("code"); q.Set("error", "access_denied") }},
+		{name: "wrong code", tamper: func(q url.Values) { q.Set("code", "nope") }},
+		{name: "nonce mismatch", idp: func(p *fakeIdP) { p.badNonce = true }},
+		{name: "no username claim", claims: map[string]any{"name": "Nobody"}},
+		{name: "unsafe username", claims: map[string]any{"preferred_username": "../admin"}},
+		{name: "not in allowed groups",
+			edit:   func(c *config.Config) { c.OIDC.AllowedGroups = []string{"vpn-users"} },
+			claims: map[string]any{"preferred_username": "carol", "groups": []string{"staff"}}},
+		{name: "local admin name",
+			edit:   func(c *config.Config) { c.LocalAdmin = config.LocalAdmin{Username: "root", Password: "pw"} },
+			claims: map[string]any{"preferred_username": "root"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, h, idp := oidcServer(t, tc.edit)
+			idp.claims = map[string]any{"preferred_username": "alice"}
+			if tc.claims != nil {
+				idp.claims = tc.claims
+			}
+			if tc.idp != nil {
+				tc.idp(idp)
+			}
+			w := oidcLogin(t, h, idp, tc.tamper)
+			if w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/login?err=") {
+				t.Fatalf("got %d to %q, want a login error", w.Code, w.Header().Get("Location"))
+			}
+			if _, _, _, ok := sessionOf(t, srv, w); ok {
+				t.Fatal("a session was issued")
+			}
+		})
+	}
+}
+
+func TestOIDCCallbackWithoutFlowCookie(t *testing.T) {
+	srv, h, idp := oidcServer(t, nil)
+	idp.claims = map[string]any{"preferred_username": "alice"}
+	w := do(t, h, "GET", "/login/oidc", nil, nil)
+	code, state := idp.authorize(w.Header().Get("Location"))
+	// Login CSRF: the attacker's code and state arrive in a browser that never
+	// started the flow.
+	w = do(t, h, "GET", "/oidc/callback?"+url.Values{"code": {code}, "state": {state}}.Encode(), nil, nil)
+	if !strings.HasPrefix(w.Header().Get("Location"), "/login?err=") {
+		t.Fatalf("got %d to %q", w.Code, w.Header().Get("Location"))
+	}
+	if _, _, _, ok := sessionOf(t, srv, w); ok {
+		t.Fatal("a session was issued")
+	}
+}
+
+func TestOIDCLoginPage(t *testing.T) {
+	_, h, _ := oidcServer(t, nil)
+	body := do(t, h, "GET", "/login", nil, nil).Body.String()
+	if !strings.Contains(body, `href="/login/oidc"`) || !strings.Contains(body, "Sign in with Acme") {
+		t.Fatal("SSO button missing")
+	}
+	if strings.Contains(body, `name="password"`) {
+		t.Fatal("password form shown without LDAP or local admin")
+	}
+
+	_, h, _ = oidcServer(t, func(c *config.Config) { c.LocalAdmin = config.LocalAdmin{Username: "root", Password: "pw"} })
+	body = do(t, h, "GET", "/login", nil, nil).Body.String()
+	if !strings.Contains(body, `href="/login/oidc"`) || !strings.Contains(body, `name="password"`) {
+		t.Fatal("want both the SSO button and the password form")
+	}
+}
+
+func TestOIDCDisabledRoutes(t *testing.T) {
+	_, h, _, _ := testServer(t)
+	for _, p := range []string{"/login/oidc", "/oidc/callback?code=x&state=y"} {
+		if w := do(t, h, "GET", p, nil, nil); w.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", p, w.Code)
+		}
+	}
+	if strings.Contains(do(t, h, "GET", "/login", nil, nil).Body.String(), "/login/oidc") {
+		t.Error("SSO button shown while OIDC is off")
+	}
+}

@@ -60,6 +60,9 @@ htmx (no SPA, no build step for JS). Packages under `internal/`:
 - `store` — SQLite persistence (pure-Go `modernc.org/sqlite`). One file per
   concern (`machines.go`, `endpoints.go`, `status.go`, `profiles.go`, …).
 - `ldap` — OpenLDAP bind, admin-group membership, profile (name/photo) lookup.
+- `oidc` — optional OpenID Connect sign-in (go-oidc, code flow + PKCE); maps
+  verified ID-token claims to a uid/name/admin. The flow cookie (state, nonce,
+  verifier) is handled in `web/oidc_handlers.go`.
 - `ipam` — global client address pool + next-free suggestion.
 - `wg` — generates client/concentrator configs (`config.go`) and parses
   `wg show dump` (`dump.go`).

@@ -63,6 +63,33 @@ alert_webhook_url: ""
 #   # Development convenience only (ignored when password_hash is set):
 #   # password: "changeme"
 
+# Optional OpenID Connect single sign-on, shown as a button above the password
+# form (the form disappears when neither LDAP nor local_admin is configured).
+# Register <base_url>/oidc/callback as the redirect URI of a confidential
+# client at the provider. The flow uses PKCE, state and nonce.
+# oidc:
+#   issuer: "https://sso.example.com/realms/corp"
+#   client_id: "wgroster"
+#   # Prefer the WG_OIDC_CLIENT_SECRET environment variable.
+#   client_secret: ""
+#   # Default: base_url + "/oidc/callback".
+#   # redirect_url: "https://wgroster.example.com/oidc/callback"
+#   # Requested in addition to "openid". Add your provider's groups scope if it
+#   # only sends the groups claim on request.
+#   scopes: ["profile", "email"]
+#   # Claim used as the login (the key machines are owned by). With LDAP also
+#   # configured it must hold the same value as the directory login.
+#   username_claim: "preferred_username"
+#   name_claim: "name"
+#   groups_claim: "groups"
+#   # Members of any of these groups are administrators. When empty, and LDAP
+#   # has an admin_group_dn, the directory decides instead (via search_bind_dn
+#   # or anonymously); otherwise no SSO user is an administrator.
+#   admin_groups: ["vpn-admins"]
+#   # When set, only members of these groups may sign in through SSO.
+#   allowed_groups: []
+#   button_label: "Sign in with SSO"
+
 # Self-enrollment (mobile "scan-once"): a logged-in user names a device, the
 # browser generates the keys, an IP is reserved immediately and a complete
 # config/QR is shown. The machine stays pending until an admin approves it.

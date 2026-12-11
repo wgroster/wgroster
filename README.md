@@ -21,7 +21,7 @@ concentrator).
 ## Features
 
 **Self-service (users)**
-- Sign in with LDAP; register a machine by pasting its **public key** — the
+- Sign in with LDAP or OpenID Connect SSO; register a machine by pasting its **public key** — the
   private key never reaches the server.
 - Generate a key pair **in the browser** (no `wg` CLI needed), or paste an
   existing one.
@@ -81,6 +81,9 @@ concentrator).
   `jpegPhoto` when present — shown in the navbar and on the admin machines list;
   names and photos of users who never logged in are resolved too, via the
   `search_bind_dn` service account or anonymously when the directory allows it).
+- Optional **OpenID Connect** single sign-on (Keycloak, Authentik, Entra ID,
+  Google…) next to the password form: code flow with PKCE, admin from a groups
+  claim or from the LDAP admin group, optional `allowed_groups` gate.
 - Optional **local admin** (bcrypt) to bootstrap or run without LDAP, with
   self-service password change.
 - HMAC-signed session cookies, CSRF protection, login rate-limiting.
@@ -166,7 +169,7 @@ different problems:
 Pick wgroster if your concentrators are provisioned by something else (Ansible,
 an appliance, a team that owns them) and you need a roster plus an honest view
 of what each hub actually reports. Pick wg-portal if you want the portal itself
-to configure WireGuard, or if you need OAuth/passkeys, per-peer expiry, email
+to configure WireGuard, or if you need passkeys, per-peer expiry, email
 delivery or a database other than SQLite.
 
 ## Configuration
@@ -181,6 +184,11 @@ Copy `config.example.yaml` to `config.yaml` and adjust it. Key fields:
   `WG_SESSION_KEY` environment variable.
 - `local_admin` (optional) — built-in admin, checked before LDAP. LDAP becomes
   optional when it is set.
+- `oidc.*` (optional) — OpenID Connect sign-in: `issuer`, `client_id`,
+  `client_secret` (or `WG_OIDC_CLIENT_SECRET`), and the claims used for the
+  login, name and groups. Register `<base_url>/oidc/callback` as the redirect
+  URI at the provider. With LDAP also configured, the `username_claim` must
+  hold the directory login, so both sign-in paths own the same machines.
 - `audit_retention_days` — prune admin audit entries older than N days
   (0 = keep forever).
 - `orphan_grace_days`, `orphan_action` — directory offboarding check

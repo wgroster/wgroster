@@ -174,6 +174,32 @@ func (a *Authenticator) LookupProfile(uid string) (name string, photo []byte, er
 	return name, photo, err
 }
 
+// AdminCheckEnabled reports whether IsAdmin can answer: LDAP is configured
+// with an admin group.
+func (a *Authenticator) AdminCheckEnabled() bool {
+	return a.cfg.Configured() && a.cfg.AdminGroupDN != ""
+}
+
+// IsAdmin reports whether uid is a member of the admin group, for users who
+// signed in without binding to the directory (OIDC). Like LookupProfile it
+// uses the service account when set, otherwise an anonymous connection.
+func (a *Authenticator) IsAdmin(uid string) (bool, error) {
+	if !a.AdminCheckEnabled() {
+		return false, ErrProfileUnavailable
+	}
+	conn, err := a.dial()
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	if a.cfg.SearchBindDN != "" {
+		if err := conn.Bind(a.cfg.SearchBindDN, a.cfg.SearchBindPassword); err != nil {
+			return false, fmt.Errorf("ldap search bind: %w", err)
+		}
+	}
+	return a.isMember(conn, uid, fmt.Sprintf(a.cfg.BindDNPattern, ldap.EscapeDN(uid)))
+}
+
 // Presence is the outcome of a directory existence check for a user.
 type Presence int
 
