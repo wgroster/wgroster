@@ -306,3 +306,33 @@ func TestOIDCDisabledRoutes(t *testing.T) {
 		t.Error("SSO button shown while OIDC is off")
 	}
 }
+
+// With ldap.password_login off, the password form only serves the local admin
+// and never reaches the directory.
+func TestLDAPPasswordLoginDisabled(t *testing.T) {
+	off := false
+	ldapLookupsOnly := func(c *config.Config) {
+		// Unreachable on purpose: a bind attempt would show as "Authentication error".
+		c.LDAP = config.LDAP{URL: "ldap://127.0.0.1:1", BindDNPattern: "uid=%s,dc=x", PasswordLogin: &off}
+	}
+	_, h, _ := oidcServer(t, ldapLookupsOnly)
+	if strings.Contains(do(t, h, "GET", "/login", nil, nil).Body.String(), `name="password"`) {
+		t.Error("password form shown with neither LDAP password login nor local admin")
+	}
+
+	srv, h, _ := oidcServer(t, func(c *config.Config) {
+		ldapLookupsOnly(c)
+		c.LocalAdmin = config.LocalAdmin{Username: "root", Password: "pw"}
+	})
+	if !strings.Contains(do(t, h, "GET", "/login", nil, nil).Body.String(), `name="password"`) {
+		t.Error("password form missing for the local admin")
+	}
+	w := do(t, h, "POST", "/login", nil, url.Values{"uid": {"alice"}, "password": {"s3cret"}})
+	if loc := w.Header().Get("Location"); loc != "/login?err=Invalid+credentials" {
+		t.Errorf("directory user: redirected to %q, want invalid credentials", loc)
+	}
+	w = do(t, h, "POST", "/login", nil, url.Values{"uid": {"root"}, "password": {"pw"}})
+	if uid, _, _, ok := sessionOf(t, srv, w); !ok || uid != "root" {
+		t.Errorf("local admin login failed: %d %q", w.Code, w.Header().Get("Location"))
+	}
+}

@@ -176,6 +176,11 @@ ldap:
   # only if your directory rejects anonymous reads.
   search_bind_dn: ""
   search_bind_password: ""
+  # Sign in with the directory password on the login form (default true). Set
+  # to false once sign-in goes through oidc: the password form could otherwise
+  # bypass the provider's MFA. LDAP then only serves lookups (photos, admin
+  # group, offboarding check); local_admin keeps its form as a break-glass.
+  # password_login: true
   # Upgrade a plain ldap:// connection to TLS.
   start_tls: false
   # Disable TLS certificate verification (testing only).

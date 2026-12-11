@@ -58,7 +58,7 @@ var ErrProfileUnavailable = fmt.Errorf("ldap not configured")
 // person into several owners (and several per-owner quotas). When the entry
 // cannot be read back, the typed login, trimmed, is returned.
 func (a *Authenticator) Authenticate(uid, password string) (canonUID, name string, photo []byte, isAdmin bool, err error) {
-	if password == "" {
+	if password == "" || !a.cfg.PasswordLoginEnabled() {
 		return "", "", nil, false, ErrInvalidCredentials
 	}
 	uid = strings.TrimSpace(uid)

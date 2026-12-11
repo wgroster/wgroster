@@ -26,7 +26,7 @@ type loginOptions struct {
 }
 
 func (s *Server) loginOptions() loginOptions {
-	o := loginOptions{Password: s.cfg.LDAP.Configured() || s.cfg.LocalAdmin.Enabled()}
+	o := loginOptions{Password: s.cfg.LDAP.PasswordLoginEnabled() || s.cfg.LocalAdmin.Enabled()}
 	if s.oidc != nil {
 		o.OIDCLabel = s.oidc.ButtonLabel()
 	}
@@ -77,7 +77,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !s.cfg.LDAP.Configured() {
+	// With LDAP password login off, the form only serves the local admin: no
+	// bind is attempted, so it cannot be used to sidestep the OIDC provider.
+	if !s.cfg.LDAP.PasswordLoginEnabled() {
 		http.Redirect(w, r, "/login?err=Invalid+credentials", http.StatusSeeOther)
 		return
 	}

@@ -390,3 +390,35 @@ oidc: {issuer: "sso.example.com", client_id: c}`, "http(s) URL"},
 		})
 	}
 }
+
+func TestLoadLDAPPasswordLogin(t *testing.T) {
+	t.Setenv("WG_OIDC_CLIENT_SECRET", "")
+	const ldapBlock = `
+ldap:
+  url: "ldaps://ldap.example.com"
+  bind_dn_pattern: "uid=%s,ou=people,dc=example,dc=com"
+`
+	c, err := load(t, minimal+ldapBlock)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !c.LDAP.PasswordLoginEnabled() {
+		t.Error("password login should default to on")
+	}
+
+	_, err = load(t, minimal+ldapBlock+"  password_login: false\n")
+	if err == nil || !strings.Contains(err.Error(), "needs oidc") {
+		t.Errorf("err = %v, want password_login: false to require oidc", err)
+	}
+
+	c, err = load(t, minimal+ldapBlock+`  password_login: false
+base_url: "https://x"
+oidc: {issuer: "https://sso", client_id: c}
+`)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.LDAP.PasswordLoginEnabled() || !c.LDAP.Configured() {
+		t.Errorf("want LDAP configured for lookups with password login off: %+v", c.LDAP)
+	}
+}

@@ -241,6 +241,12 @@ func (o OIDC) Enabled() bool { return o.Issuer != "" }
 // Configured reports whether the LDAP directory is usable for authentication.
 func (l LDAP) Configured() bool { return l.URL != "" && l.BindDNPattern != "" }
 
+// PasswordLoginEnabled reports whether users may sign in with their directory
+// password on the login form. False keeps LDAP for directory lookups only.
+func (l LDAP) PasswordLoginEnabled() bool {
+	return l.Configured() && (l.PasswordLogin == nil || *l.PasswordLogin)
+}
+
 // LDAP holds the OpenLDAP connection and group-resolution settings.
 type LDAP struct {
 	// URL is the server URL, e.g. "ldap://ldap.example.com:389".
@@ -264,6 +270,11 @@ type LDAP struct {
 	// read group membership. If empty, the user's own connection is used.
 	SearchBindDN       string `yaml:"search_bind_dn"`
 	SearchBindPassword string `yaml:"search_bind_password"`
+	// PasswordLogin lets users sign in with their directory password (default
+	// true). Set it to false when sign-in goes through OIDC, so the password
+	// form cannot bypass the provider's MFA: LDAP then only serves lookups
+	// (photos, admin group, offboarding check). Requires oidc.
+	PasswordLogin *bool `yaml:"password_login"`
 	// StartTLS upgrades a plain ldap:// connection to TLS.
 	StartTLS bool `yaml:"start_tls"`
 	// InsecureSkipVerify disables TLS certificate verification (testing only).
@@ -358,6 +369,10 @@ func Load(path string) (*Config, error) {
 
 	if err := c.loadOIDC(); err != nil {
 		return nil, err
+	}
+
+	if c.LDAP.Configured() && !c.LDAP.PasswordLoginEnabled() && !c.OIDC.Enabled() {
+		return nil, fmt.Errorf("ldap.password_login: false needs oidc: directory users would have no way to sign in")
 	}
 
 	// At least one authentication source must be usable.

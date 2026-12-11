@@ -188,7 +188,9 @@ Copy `config.example.yaml` to `config.yaml` and adjust it. Key fields:
   `client_secret` (or `WG_OIDC_CLIENT_SECRET`), and the claims used for the
   login, name and groups. Register `<base_url>/oidc/callback` as the redirect
   URI at the provider. With LDAP also configured, the `username_claim` must
-  hold the directory login, so both sign-in paths own the same machines.
+  hold the directory login, so both sign-in paths own the same machines; set
+  `ldap.password_login: false` to keep LDAP for lookups only (photos, admin
+  group, offboarding) so the password form cannot bypass the provider's MFA.
 - `audit_retention_days` — prune admin audit entries older than N days
   (0 = keep forever).
 - `orphan_grace_days`, `orphan_action` — directory offboarding check

@@ -601,3 +601,25 @@ func TestIsAdmin(t *testing.T) {
 		t.Errorf("err = %v, want ErrProfileUnavailable", err)
 	}
 }
+
+// With password_login off the directory is never bound as a user, while
+// lookups for OIDC sign-ins keep working.
+func TestPasswordLoginDisabled(t *testing.T) {
+	d := seeded(t)
+	cfg := baseCfg(d)
+	off := false
+	cfg.PasswordLogin = &off
+	a := New(cfg)
+	if _, _, _, _, err := a.Authenticate("alice", "s3cret"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("Authenticate err = %v, want ErrInvalidCredentials", err)
+	}
+	if binds := d.bindLog(); len(binds) != 0 {
+		t.Errorf("binds = %+v, want none", binds)
+	}
+	if name, _, err := a.LookupProfile("alice"); err != nil || name != "Alice Example" {
+		t.Errorf("LookupProfile = %q, %v", name, err)
+	}
+	if admin, err := a.IsAdmin("alice"); err != nil || !admin {
+		t.Errorf("IsAdmin = %v, %v", admin, err)
+	}
+}
