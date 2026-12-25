@@ -24,7 +24,7 @@ func runAgent(t *testing.T, peerList string) (applied, stderr string, err error)
 
 // runAgentWithDump is runAgent with "wg show" printing dump; it also returns
 // what the agent uploaded as status.
-func runAgentWithDump(t *testing.T, peerList, dump string) (applied, uploaded, stderr string, err error) {
+func runAgentWithDump(t *testing.T, peerList, dump string, env ...string) (applied, uploaded, stderr string, err error) {
 	t.Helper()
 	sh, lookErr := exec.LookPath("sh")
 	if lookErr != nil {
@@ -65,6 +65,7 @@ func runAgentWithDump(t *testing.T, peerList, dump string) (applied, uploaded, s
 		"FAKE_PEERS="+peersFile, "FAKE_APPLIED="+appliedFile,
 		"FAKE_DUMP="+dumpFile, "FAKE_UPLOAD="+uploadFile,
 	)
+	cmd.Env = append(cmd.Env, env...)
 	var errBuf strings.Builder
 	cmd.Stderr = &errBuf
 	err = cmd.Run()
@@ -147,6 +148,52 @@ func TestAgentReconcilesThePortalPeerList(t *testing.T) {
 		}
 		if applied != "" {
 			t.Errorf("%s: syncconf was called with %q", name, applied)
+		}
+	}
+}
+
+// TestAgentRefusesWhatThePortalMustNotDecide: the agent applies the portal's
+// own list, but not one that would make the hub route more than a host per
+// peer, give two peers one address, step outside WG_PEER_CIDRS, or carry any
+// directive the portal never emits — what a compromised portal would send.
+func TestAgentRefusesWhatThePortalMustNotDecide(t *testing.T) {
+	k1, k2 := key(1), key(2)
+	peer := func(pub, allowed string) string {
+		return "[Peer]\n# laptop (alice)\nPublicKey = " + pub + "\nAllowedIPs = " + allowed + "\n\n"
+	}
+	list := func(peers ...string) string {
+		return strings.Join(peers, "") + expectedPeersTrailer + fmt.Sprintf("%d peer(s)\n", len(peers))
+	}
+
+	good := list(peer(k1, "10.0.0.5/32"), peer(k2, "fd00::5/128"))
+	for name, env := range map[string][]string{
+		"no WG_PEER_CIDRS":     nil,
+		"inside WG_PEER_CIDRS": {"WG_PEER_CIDRS=10.0.0.0/16, 192.168.0.0/24"},
+	} {
+		applied, _, stderr, err := runAgentWithDump(t, good, "", env...)
+		if err != nil || applied != good {
+			t.Errorf("%s: a sound list was not applied (err=%v)\n%s", name, err, stderr)
+		}
+	}
+
+	for name, tc := range map[string]struct {
+		body string
+		env  []string
+	}{
+		"default route":         {body: list(peer(k1, "0.0.0.0/0"))},
+		"a subnet":              {body: list(peer(k1, "10.0.0.0/24"))},
+		"IPv6 prefix":           {body: list(peer(k1, "fd00::/64"))},
+		"two routes":            {body: list(peer(k1, "10.0.0.5/32, 10.1.0.0/16"))},
+		"same address twice":    {body: list(peer(k1, "10.0.0.5/32"), peer(k2, "10.0.0.5/32"))},
+		"outside WG_PEER_CIDRS": {body: list(peer(k1, "172.16.0.9/32")), env: []string{"WG_PEER_CIDRS=10.0.0.0/16"}},
+		"bad WG_PEER_CIDRS":     {body: good, env: []string{"WG_PEER_CIDRS=10.0.0.0/40"}},
+		"extra directive":       {body: list(strings.Replace(peer(k1, "10.0.0.5/32"), "AllowedIPs", "Endpoint = evil:51820\nAllowedIPs", 1))},
+		"malformed key":         {body: list(peer("short", "10.0.0.5/32"))},
+		"peer without route":    {body: "[Peer]\nPublicKey = " + k1 + "\n\n" + expectedPeersTrailer + "1 peer(s)\n"},
+	} {
+		applied, _, stderr, err := runAgentWithDump(t, tc.body, "", tc.env...)
+		if err == nil || applied != "" {
+			t.Errorf("%s: applied=%q err=%v, want a refusal\n%s", name, applied, err, stderr)
 		}
 	}
 }

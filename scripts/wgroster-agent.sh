@@ -14,6 +14,9 @@
 #   WG_TOKEN         the endpoint upload token
 #   WG_IFACE         WireGuard interface (default: wg0)
 #   WG_RECONCILE     "1" to apply expected peers locally (default: 0 = push only)
+#   WG_PEER_CIDRS    optional, with WG_RECONCILE=1: the VPN pool(s), e.g.
+#                    "10.0.0.0/16" (IPv4, comma or space separated). Every peer
+#                    address must fall inside, or the list is not applied.
 set -eu
 
 : "${WG_IFACE:=wg0}"
@@ -80,5 +83,82 @@ if [ "$WG_RECONCILE" = "1" ]; then
             "$received; leaving $WG_IFACE untouched" >&2
         exit 1
     fi
+
+    # The portal decides who is a peer; it must not be able to decide what the
+    # hub routes. A compromised portal (or anything in the way that holds the
+    # token) could otherwise hand out 0.0.0.0/0 or a subnet to a key of its
+    # own, or a colleague's address. So, before syncconf: only the lines the
+    # portal emits, one AllowedIPs per peer, each a host route (/32 or /128),
+    # no address twice, and — with WG_PEER_CIDRS — every IPv4 address inside
+    # the VPN pool. Plain POSIX awk, no interval expressions (older mawk).
+    if ! awk -v cidrs="${WG_PEER_CIDRS:-}" '
+        function fail(msg) {
+            printf "wgroster-agent: peer list line %d: %s; leaving the interface untouched\n", NR, msg > "/dev/stderr"
+            bad = 1
+            exit 1
+        }
+        function ip4(a,   p, i) {
+            if (split(a, p, ".") != 4) return -1
+            for (i = 1; i <= 4; i++)
+                if (p[i] !~ /^[0-9]+$/ || p[i] + 0 > 255) return -1
+            return ((p[1] * 256 + p[2]) * 256 + p[3]) * 256 + p[4]
+        }
+        BEGIN {
+            m = split(cidrs, list, /[ ,]+/)
+            for (i = 1; i <= m; i++) {
+                if (list[i] == "") continue
+                if (split(list[i], c, "/") != 2 || (base = ip4(c[1])) < 0 || c[2] !~ /^[0-9]+$/ || c[2] + 0 > 32) {
+                    printf "wgroster-agent: invalid WG_PEER_CIDRS entry %s\n", list[i] > "/dev/stderr"
+                    bad = 1
+                    exit 1
+                }
+                size = 2 ^ (32 - c[2])
+                n++
+                lo[n] = base - base % size
+                hi[n] = lo[n] + size - 1
+            }
+        }
+        /^$/ || /^#/ { next }
+        /^\[Peer\]$/ {
+            if (inpeer && !routed) fail("peer without AllowedIPs")
+            inpeer = 1
+            routed = 0
+            next
+        }
+        /^(PublicKey|PresharedKey) = / {
+            if (!inpeer) fail("key outside a [Peer] section")
+            k = substr($0, index($0, "= ") + 2)
+            if (length(k) != 44 || k !~ /^[A-Za-z0-9+\/]+=$/) fail("malformed key")
+            next
+        }
+        /^AllowedIPs = / {
+            if (!inpeer) fail("AllowedIPs outside a [Peer] section")
+            if (routed) fail("second AllowedIPs line in one peer")
+            routed = 1
+            v = substr($0, 14)
+            if (v ~ /,/) fail("more than one route for one peer: " v)
+            if (v ~ /:/) {
+                if (v !~ /^[0-9A-Fa-f:.]+\/128$/) fail("not an IPv6 host route: " v)
+            } else {
+                if (v !~ /\/32$/ || (a = ip4(substr(v, 1, length(v) - 3))) < 0) fail("not an IPv4 host route: " v)
+                if (n > 0) {
+                    inside = 0
+                    for (i = 1; i <= n; i++) if (a >= lo[i] && a <= hi[i]) inside = 1
+                    if (!inside) fail("outside WG_PEER_CIDRS: " v)
+                }
+            }
+            if (v in used) fail("same address for two peers: " v)
+            used[v] = 1
+            next
+        }
+        { fail("unexpected line: " $0) }
+        END {
+            if (bad) exit 1
+            if (inpeer && !routed) fail("peer without AllowedIPs")
+        }
+    ' "$peers"; then
+        exit 1
+    fi
+
     wg syncconf "$WG_IFACE" "$peers"
 fi

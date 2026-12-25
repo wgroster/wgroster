@@ -277,6 +277,13 @@ systemctl enable --now wgroster-agent.timer
   fails the run and leaves the hub untouched, while a list that is really empty
   is applied, so removing the last machine of a hub takes effect. Upgrade the
   portal before the agents: an agent refuses a list without the trailer.
+  The agent also checks **what** the list asks for, so that the portal decides
+  who is a peer but never what the hub routes: only the lines the portal emits,
+  one `AllowedIPs` per peer, each a host route (`/32` or `/128`), no address
+  given to two peers. Set `WG_PEER_CIDRS` to the VPN pool (e.g. `10.0.0.0/16`,
+  IPv4) and every peer address must also fall inside it. A list that fails any
+  of these is not applied — a compromised portal cannot hand a key of its own
+  `0.0.0.0/0`, a subnet or a colleague's address.
 
 **Prefer the systemd timer over cron.** A failed `oneshot` run is recorded in
 the journal (`journalctl -u wgroster-agent`) and shows up in
