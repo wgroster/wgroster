@@ -38,6 +38,7 @@ type Session struct {
 	Name     string // display name (LDAP cn); may be empty
 	Admin    bool
 	Local    bool // authenticated via the local admin account
+	SSO      bool // authenticated through OpenID Connect (admin may come from its claims)
 	CSRF     string
 	IssuedAt time.Time
 	Expiry   time.Time
@@ -112,6 +113,16 @@ func (m *Manager) writeCookie(w http.ResponseWriter, sid string, expiry time.Tim
 
 // Issue creates a server-side session for the user and writes the cookie.
 func (m *Manager) Issue(w http.ResponseWriter, uid, name string, admin, local bool) (*Session, error) {
+	return m.issue(w, &Session{UID: uid, Name: name, Admin: admin, Local: local})
+}
+
+// IssueSSO is Issue for a single sign-on: the session remembers it, because
+// its admin flag may come from the provider's claims rather than the directory.
+func (m *Manager) IssueSSO(w http.ResponseWriter, uid, name string, admin bool) (*Session, error) {
+	return m.issue(w, &Session{UID: uid, Name: name, Admin: admin, SSO: true})
+}
+
+func (m *Manager) issue(w http.ResponseWriter, s *Session) (*Session, error) {
 	sid, err := RandomToken(sidBytes)
 	if err != nil {
 		return nil, err
@@ -121,10 +132,7 @@ func (m *Manager) Issue(w http.ResponseWriter, uid, name string, admin, local bo
 		return nil, err
 	}
 	now := time.Now()
-	s := &Session{
-		SID: sid, UID: uid, Name: name, Admin: admin, Local: local,
-		CSRF: csrf, IssuedAt: now, Expiry: now.Add(m.ttl),
-	}
+	s.SID, s.CSRF, s.IssuedAt, s.Expiry = sid, csrf, now, now.Add(m.ttl)
 	if err := m.store.CreateSession(s); err != nil {
 		return nil, err
 	}

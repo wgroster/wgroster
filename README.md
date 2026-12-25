@@ -425,6 +425,17 @@ built to fail safe:
   disconnect the fleet. A portal with a single machine owner therefore never
   flags — there is no second owner to corroborate the directory.
 
+**Sessions follow the directory too**, independently of `orphan_grace_days`.
+Every 15 minutes the portal holds each live session (LDAP or SSO) against the
+directory: a login the directory answers is gone loses its sessions at once
+(`session.revoked`), and the admin flag follows the admin group both ways
+(`session.admin_revoked` / `session.admin_granted`) — otherwise a departed user
+or a demoted administrator would keep their access until the session ran out
+(`session_max_lifetime`, 7 days by default). The same fail-safe rules apply: an
+unanswered lookup changes nothing, and a round where most logins look absent is
+refused. The local admin account is never touched, nor is the admin flag of SSO
+sessions when the provider's claims decide it (`oidc.admin_groups`).
+
 Disabled is a status of its own, deliberately not "pending": an offboarded
 device is not awaiting review, so it stays out of the queue, out of
 `max_pending_per_user` and out of `pending_expiry_days` — its address is never

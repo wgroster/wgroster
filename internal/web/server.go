@@ -30,6 +30,7 @@ type Server struct {
 	cfg   *config.Config
 	store *store.Store
 	auth  *ldap.Authenticator
+	dir   directory // the directory the session recheck asks (auth, or a test fake)
 	sess  *auth.Manager
 	pool  *ipam.Pool
 	geo   *geoip.Lookup
@@ -63,6 +64,7 @@ func New(cfg *config.Config, st *store.Store, a *ldap.Authenticator, pool *ipam.
 		cfg:             cfg,
 		store:           st,
 		auth:            a,
+		dir:             a,
 		sess:            auth.NewManager(st, cfg.SessionKey, cfg.CookieSecure, cfg.SessionTTL, cfg.SessionMaxLifetime),
 		pool:            pool,
 		geo:             geo,

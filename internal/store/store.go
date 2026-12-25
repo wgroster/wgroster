@@ -231,6 +231,7 @@ func Open(path string) (*Store, error) {
 		`ALTER TABLE machine ADD COLUMN dormant_since INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE machine_endpoint ADD COLUMN psk TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE status_peer ADD COLUMN has_psk INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE session ADD COLUMN sso INTEGER NOT NULL DEFAULT 0`,
 	} {
 		if _, err := db.Exec(stmt); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			db.Close()

@@ -216,7 +216,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		s.cacheProfile(id.UID, name, photo)
 	}
 
-	if _, err := s.sess.Issue(w, id.UID, name, admin, false); err != nil {
+	if _, err := s.sess.IssueSSO(w, id.UID, name, admin); err != nil {
 		s.serverError(w, err)
 		return
 	}

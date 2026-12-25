@@ -107,6 +107,9 @@ func main() {
 	go srv.RunMaintenance(ctx)
 	// Purge expired server-side sessions hourly.
 	go srv.RunSessionGC(ctx)
+	// Hold live sessions against the directory every 15 minutes: revoke those of
+	// departed users, follow admin group changes (no-op without LDAP).
+	go srv.RunSessionRecheck(ctx)
 
 	go func() {
 		log.Printf("wgroster %s listening on %s (vpn pool %s)", version, cfg.Listen, pool.CIDR())
