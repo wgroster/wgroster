@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/wgroster/wgroster/internal/store"
+	"github.com/wgroster/wgroster/internal/wg"
 )
 
 type enrollPeer struct {
@@ -107,7 +108,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(enrollResponse{
-		Address: address + "/32",
+		Address: wg.HostRoute(address),
 		DNS:     ep.DNS,
 		MTU:     ep.MTU,
 		Peer: enrollPeer{

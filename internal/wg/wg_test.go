@@ -229,3 +229,18 @@ func TestMalformedPresharedKeyIsNotWritten(t *testing.T) {
 		}
 	}
 }
+
+func TestHostRoute(t *testing.T) {
+	for in, want := range map[string]string{
+		"10.0.0.5":      "10.0.0.5/32",
+		"fd00::5":       "fd00::5/128",
+		"10.0.0.0/24":   "10.0.0.0/24",
+		"fd00::/64":     "fd00::/64",
+		"":              "",
+		"2001:db8::1:2": "2001:db8::1:2/128",
+	} {
+		if got := HostRoute(in); got != want {
+			t.Errorf("HostRoute(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

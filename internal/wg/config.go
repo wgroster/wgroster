@@ -28,10 +28,7 @@ func writePSK(b *strings.Builder, key string) {
 func ClientConfig(m *store.Machine, endpoints []*store.Endpoint, psks map[int64]string) string {
 	var b strings.Builder
 
-	address := m.Address
-	if address != "" && !strings.Contains(address, "/") {
-		address += "/32"
-	}
+	address := HostRoute(m.Address)
 
 	b.WriteString("[Interface]\n")
 	b.WriteString("# Replace with the private key generated on this machine\n")
@@ -86,11 +83,7 @@ func ConcentratorConfig(e *store.Endpoint, machines []*store.Machine, psks map[i
 	b.WriteString("# Replace with the concentrator's private key\n")
 	b.WriteString("PrivateKey = <CONCENTRATOR_PRIVATE_KEY>\n")
 	if e.TunnelIP != "" {
-		addr := e.TunnelIP
-		if !strings.Contains(addr, "/") {
-			addr += "/32"
-		}
-		fmt.Fprintf(&b, "Address = %s\n", addr)
+		fmt.Fprintf(&b, "Address = %s\n", HostRoute(e.TunnelIP))
 	}
 	if _, port, err := net.SplitHostPort(e.HostPort); err == nil && port != "" {
 		fmt.Fprintf(&b, "ListenPort = %s\n", port)
@@ -100,10 +93,7 @@ func ConcentratorConfig(e *store.Endpoint, machines []*store.Machine, psks map[i
 	}
 
 	for _, m := range machines {
-		addr := m.Address
-		if addr != "" && !strings.Contains(addr, "/") {
-			addr += "/32"
-		}
+		addr := HostRoute(m.Address)
 		b.WriteString("\n[Peer]\n")
 		fmt.Fprintf(&b, "# %s (%s)\n", SanitizeComment(m.Name), SanitizeComment(m.OwnerUID))
 		fmt.Fprintf(&b, "PublicKey = %s\n", m.PublicKey)
@@ -112,6 +102,18 @@ func ConcentratorConfig(e *store.Endpoint, machines []*store.Machine, psks map[i
 	}
 
 	return b.String()
+}
+
+// HostRoute returns addr as a single-host prefix: /32 for IPv4, /128 for IPv6.
+// An addr that already carries a prefix length, or is empty, is returned as is.
+func HostRoute(addr string) string {
+	if addr == "" || strings.Contains(addr, "/") {
+		return addr
+	}
+	if strings.Contains(addr, ":") {
+		return addr + "/128"
+	}
+	return addr + "/32"
 }
 
 // SanitizeComment makes a label safe to emit on a single comment line of a

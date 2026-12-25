@@ -118,10 +118,7 @@ func (s *Server) handleExpectedPeers(w http.ResponseWriter, r *http.Request) {
 
 	peers := make([]expectedPeer, 0, len(machines))
 	for _, m := range machines {
-		addr := m.Address
-		if addr != "" && !strings.Contains(addr, "/") {
-			addr += "/32"
-		}
+		addr := wg.HostRoute(m.Address)
 		peers = append(peers, expectedPeer{
 			Name:         m.Name,
 			Owner:        m.OwnerUID,

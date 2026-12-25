@@ -2338,3 +2338,33 @@ func TestAccountMenu(t *testing.T) {
 		}
 	}
 }
+
+// TestExpectedPeersIPv6HostRoute: a machine in an IPv6 pool is announced to
+// its concentrator as a /128, not with the IPv4 /32 that once was appended to
+// every address (fd00::5/32 would route a /32 of the IPv6 space to it).
+func TestExpectedPeersIPv6HostRoute(t *testing.T) {
+	srv, h, cookies, csrf := testServer(t)
+	pool, err := ipam.New("10.0.0.0/16", "fd00::/64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.pool = pool
+	do(t, h, "POST", "/admin/endpoints", cookies, url.Values{
+		"csrf": {csrf}, "name": {"paris"}, "public_key": {key(2)}, "host_port": {"vpn:51820"},
+	})
+	eps, _ := srv.store.ListEndpoints()
+	w := do(t, h, "POST", "/admin/machines", cookies, url.Values{
+		"csrf": {csrf}, "owner_uid": {"bob"}, "name": {"v6"}, "public_key": {key(1)},
+		"address": {"fd00::5"}, "endpoint_ids": {fmt.Sprint(eps[0].ID)},
+	})
+	if loc := w.Header().Get("Location"); strings.Contains(loc, "err=") {
+		t.Fatalf("create IPv6 machine: %q", loc)
+	}
+	r := httptest.NewRequest("GET", fmt.Sprintf("/api/endpoints/%d/expected-peers?format=wg", eps[0].ID), nil)
+	r.Header.Set("Authorization", "Bearer "+eps[0].UploadToken)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if body := rec.Body.String(); !strings.Contains(body, "AllowedIPs = fd00::5/128\n") {
+		t.Errorf("expected peers do not announce fd00::5/128:\n%s", body)
+	}
+}
