@@ -64,6 +64,12 @@
     @apply w-[92vw] rounded-2xl bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-900/40 dark:bg-slate-900 dark:text-slate-100;
   }
 
+  /* Terminal-style block for configs and commands. In dark mode a ring keeps
+   * it apart from the slate-900 card it usually sits on. */
+  .code-block {
+    @apply overflow-x-auto rounded-lg bg-slate-900 text-slate-100 dark:bg-slate-950 dark:ring-1 dark:ring-slate-800;
+  }
+
   /* Forms */
   .label {
     @apply block text-sm font-medium text-slate-700 dark:text-slate-300;

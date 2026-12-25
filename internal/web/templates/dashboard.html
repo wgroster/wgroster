@@ -42,7 +42,7 @@
         Create a key pair on the machine
       </h3>
       <div class="relative">
-        <pre id="keygen" class="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 pr-16 overflow-x-auto">wg genkey | tee privatekey | wg pubkey</pre>
+        <pre id="keygen" class="code-block text-xs p-3 pr-16 overflow-x-auto">wg genkey | tee privatekey | wg pubkey</pre>
         <button type="button" data-copy="#keygen"
                 class="absolute top-2 right-2 text-xs bg-white/10 hover:bg-white/20 text-slate-200 rounded-sm px-2 py-1">copy</button>
       </div>
@@ -110,7 +110,7 @@
         <div class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-3 py-2 text-sm mb-2">
           ⚠ Save this now — the private key is only here and is never sent to the server. The tunnel connects once an admin approves the device.
         </div>
-        <pre id="enroll-conf" class="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 overflow-x-auto whitespace-pre"></pre>
+        <pre id="enroll-conf" class="code-block text-xs p-3 overflow-x-auto whitespace-pre"></pre>
         <div class="flex gap-2 mt-2">
           <button type="button" data-copy="#enroll-conf" class="text-sm btn-secondary px-3 py-1.5">Copy</button>
           <button type="button" data-action="download-el" data-target="#enroll-conf" data-fname="wgroster" class="text-sm btn-primary px-3 py-1.5">Download .conf</button>

@@ -163,7 +163,9 @@
       if (!conf) { showMsg("Enter your private key first."); return; }
       if (typeof qrcode === "undefined") { showMsg("QR library could not be loaded."); return; }
       showMsg("");
-      renderQR(document.getElementById("qr"), conf, 240);
+      var qrBox = document.getElementById("qr");
+      qrBox.classList.remove("hidden");
+      renderQR(qrBox, conf, 240);
     } else if (action === "download-complete") {
       var c = buildConfig();
       if (!c) { showMsg("Enter your private key first."); return; }
@@ -257,6 +259,19 @@
     selectTab(next);
     next.focus();
   });
+
+  // Install instructions: open on the visitor's platform. The server renders
+  // Linux selected, which is also the fallback for anything unrecognised.
+  (function preselectOSTab() {
+    var list = document.querySelector("[data-os-tabs]");
+    if (!list) return;
+    var ua = navigator.userAgent || "";
+    var os = /Android|iPhone|iPad|iPod/.test(ua) ? "mobile"
+      : /Windows/.test(ua) ? "windows"
+      : /Macintosh|Mac OS X/.test(ua) ? "macos" : "linux";
+    var tab = document.getElementById("os-" + os);
+    if (tab && list.contains(tab)) selectTab(tab);
+  })();
 
   // Self-enrollment: generate keys in the browser, reserve an IP server-side,
   // and assemble the full config locally for a scan-once mobile setup.

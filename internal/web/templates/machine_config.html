@@ -39,22 +39,22 @@
 
 {{if .Data.Config}}
 <div class="card p-6 mb-6">
-  <div class="flex items-center justify-between mb-3">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
     <h2 class="font-medium text-slate-900 dark:text-slate-100">WireGuard configuration</h2>
     <div class="flex gap-2">
       <button type="button" data-copy="#conf"
               class="text-sm btn-secondary px-3 py-1.5">Copy</button>
-      <a href="/machines/{{.Data.Machine.ID}}/config?download=1" title="Config with a &lt;YOUR_PRIVATE_KEY&gt; placeholder you replace by hand after downloading"
-         class="text-sm btn-secondary px-3 py-1.5">Download template</a>
+      <a href="/machines/{{.Data.Machine.ID}}/config?download=1"
+         class="text-sm btn-secondary px-3 py-1.5">Download with placeholder</a>
     </div>
   </div>
   <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-    {{if .Data.Foreign}}The portal never stores a private key, so
-    <code class="font-mono">&lt;YOUR_PRIVATE_KEY&gt;</code> stays a placeholder: only the machine's own
-    private key completes this file.{{else}}Replace <code class="font-mono">&lt;YOUR_PRIVATE_KEY&gt;</code> with the private key generated on this machine,
-    then save the file as <code class="font-mono">wg0.conf</code> and run <code class="font-mono">wg-quick up wg0</code>.{{end}}
+    The portal never knows a private key, so this file carries a
+    <code class="font-mono">&lt;YOUR_PRIVATE_KEY&gt;</code> placeholder.
+    {{if .Data.Foreign}}Only the machine's own private key completes it.{{else}}Replace it by hand with the private key
+    generated for this machine, or let the next section fill it in for you.{{end}}
   </p>
-  <pre id="conf" class="bg-slate-900 text-slate-100 text-sm rounded-lg p-4 overflow-x-auto whitespace-pre">{{.Data.Config}}</pre>
+  <pre id="conf" class="code-block text-sm p-4 overflow-x-auto whitespace-pre">{{.Data.Config}}</pre>
   {{if and .Data.PSKEnabled (not .Data.MissingPSK)}}
   <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
     <p class="text-sm text-slate-500 dark:text-slate-400">Every connection has a preshared key. Rotate them if this file may have been exposed.</p>
@@ -69,24 +69,73 @@
 </div>
 
 {{if not .Data.Foreign}}
-<div class="card p-6">
-  <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">Mobile setup (QR code)</h2>
+<div class="card p-6 mb-6">
+  <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">Complete it with your private key</h2>
   <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-    Paste your <strong>private key</strong> below to build a complete config you can scan from the WireGuard
-    mobile app. Your private key stays in your browser and is <strong>never sent to the server</strong>.
+    Paste the private key generated for this machine. This page puts it into the configuration
+    <strong>without sending it to the server</strong>, and gives you a ready-to-use file or a QR code for the
+    WireGuard mobile app.
   </p>
   <div class="flex flex-wrap items-end gap-3 mb-4">
     <div class="flex-1 min-w-[16rem]">
-      <label class="label mb-1">Private key</label>
+      <label for="privkey" class="label mb-1">Private key</label>
       <input id="privkey" type="password" autocomplete="off" placeholder="contents of your privatekey file"
              class="w-full font-mono text-sm input">
     </div>
-    <button type="button" data-action="qr" class="btn-dark text-sm font-medium">Generate QR code</button>
-    <button type="button" data-action="download-complete" data-fname="{{.Data.Machine.Name}}" title="Config with your private key already filled in — built in your browser, ready to use"
+    <button type="button" data-action="download-complete" data-fname="{{.Data.Machine.Name}}"
             class="btn-primary text-sm">Download ready-to-use .conf</button>
+    <button type="button" data-action="qr" class="btn-secondary text-sm">Show QR code</button>
   </div>
-  <p id="qrmsg" role="alert" class="text-sm text-red-600 mb-2 hidden"></p>
-  <div id="qr" class="inline-block p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"></div>
+  <p id="qrmsg" role="alert" class="text-sm text-red-600 dark:text-red-400 mb-2 hidden"></p>
+  <div id="qr" class="hidden w-fit p-3 bg-white rounded-lg border border-slate-200 dark:border-slate-800"></div>
+</div>
+
+<div class="card p-6">
+  <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-3">Install it</h2>
+  {{/* app.js preselects the tab matching the visitor's OS (data-os-tabs). */}}
+  <div role="tablist" aria-label="Operating system" data-os-tabs class="flex flex-wrap gap-1 border-b border-slate-100 dark:border-slate-800">
+    <button type="button" role="tab" id="os-linux" aria-controls="os-panel-linux" aria-selected="true" class="tab">Linux</button>
+    <button type="button" role="tab" id="os-macos" aria-controls="os-panel-macos" aria-selected="false" tabindex="-1" class="tab">macOS</button>
+    <button type="button" role="tab" id="os-windows" aria-controls="os-panel-windows" aria-selected="false" tabindex="-1" class="tab">Windows</button>
+    <button type="button" role="tab" id="os-mobile" aria-controls="os-panel-mobile" aria-selected="false" tabindex="-1" class="tab">iPhone / Android</button>
+  </div>
+  <div id="os-panel-linux" role="tabpanel" aria-labelledby="os-linux" class="pt-4 text-sm text-slate-600 dark:text-slate-300">
+    <ol class="list-decimal pl-5 space-y-2">
+      <li>Save the ready-to-use file as <code class="font-mono">/etc/wireguard/wg0.conf</code>
+        (or the file with the placeholder, after putting the content of your <code class="font-mono">privatekey</code> file in its place).</li>
+      <li>Bring the tunnel up:
+        <pre class="mt-1 code-block text-xs p-3 overflow-x-auto">sudo wg-quick up wg0</pre></li>
+      <li>To start it at every boot instead:
+        <pre class="mt-1 code-block text-xs p-3 overflow-x-auto">sudo systemctl enable --now wg-quick@wg0</pre></li>
+    </ol>
+  </div>
+  <div id="os-panel-macos" role="tabpanel" aria-labelledby="os-macos" hidden class="pt-4 text-sm text-slate-600 dark:text-slate-300">
+    <ol class="list-decimal pl-5 space-y-2">
+      <li>Install <strong>WireGuard</strong> from the Mac App Store.</li>
+      <li>Download the ready-to-use <code class="font-mono">.conf</code> above, then in WireGuard choose
+        <strong>Import Tunnel(s) from File…</strong></li>
+      <li>Select the tunnel and click <strong>Activate</strong>.</li>
+    </ol>
+    <p class="mt-3 text-slate-500 dark:text-slate-400">Prefer the command line? <code class="font-mono">brew install wireguard-tools</code> provides the same <code class="font-mono">wg-quick</code> as on Linux.</p>
+  </div>
+  <div id="os-panel-windows" role="tabpanel" aria-labelledby="os-windows" hidden class="pt-4 text-sm text-slate-600 dark:text-slate-300">
+    <ol class="list-decimal pl-5 space-y-2">
+      <li>Install <strong>WireGuard for Windows</strong> from
+        <a href="https://www.wireguard.com/install/" rel="noopener noreferrer" target="_blank" class="link">wireguard.com/install</a>.</li>
+      <li>Download the ready-to-use <code class="font-mono">.conf</code> above, then click
+        <strong>Import tunnel(s) from file</strong>.</li>
+      <li>Select the tunnel and click <strong>Activate</strong>.</li>
+    </ol>
+  </div>
+  <div id="os-panel-mobile" role="tabpanel" aria-labelledby="os-mobile" hidden class="pt-4 text-sm text-slate-600 dark:text-slate-300">
+    <ol class="list-decimal pl-5 space-y-2">
+      <li>Install the <strong>WireGuard</strong> app from the App Store or Google Play.</li>
+      <li>Paste your private key above and click <strong>Show QR code</strong>.</li>
+      <li>In the app, tap <strong>+</strong>, then <strong>Create from QR code</strong> (iPhone) or
+        <strong>Scan from QR code</strong> (Android), and scan it.</li>
+      <li>Name the tunnel and switch it on.</li>
+    </ol>
+  </div>
 </div>
 
 <script src="/static/qrcode-generator.js?v={{.AssetV}}" defer></script>

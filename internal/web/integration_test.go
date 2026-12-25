@@ -1169,13 +1169,16 @@ func TestAdminMachineConfig(t *testing.T) {
 		t.Fatalf("config page for another owner: got %d", page.Code)
 	}
 	body := page.Body.String()
-	for _, want := range []string{"owned by bob", "Address = 10.0.0.5/32", "Download template"} {
+	for _, want := range []string{"owned by bob", "Address = 10.0.0.5/32", "Download with placeholder"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("config page missing %q", want)
 		}
 	}
 	if strings.Contains(body, `id="privkey"`) {
 		t.Error("the private-key/QR helpers must be hidden on someone else's machine")
+	}
+	if strings.Contains(body, "data-os-tabs") {
+		t.Error("install instructions are for the owner, not shown on someone else's machine")
 	}
 
 	dl := do(t, h, "GET", fmt.Sprintf("/machines/%d/config?download=1", mID), cookies, nil)
@@ -2238,5 +2241,31 @@ func TestDashboardAddPanel(t *testing.T) {
 	}
 	if !strings.Contains(body, "An administrator will review it") {
 		t.Error("pending machine lacks the what-happens-next hint")
+	}
+}
+
+// TestOwnMachineConfigHelpers: on their own machine, the owner gets the
+// private-key completion helpers and per-OS install instructions.
+func TestOwnMachineConfigHelpers(t *testing.T) {
+	srv, h, cookies, csrf := testServer(t)
+	do(t, h, "POST", "/admin/endpoints", cookies, url.Values{
+		"csrf": {csrf}, "name": {"paris"}, "public_key": {key(2)},
+		"host_port": {"vpn-par:51820"}, "allowed_ips": {"192.168.1.0/24"},
+	})
+	eps, _ := srv.store.ListEndpoints()
+	// The session is "admin", and so is the owner here.
+	do(t, h, "POST", "/admin/machines", cookies, url.Values{
+		"csrf": {csrf}, "owner_uid": {"admin"}, "name": {"laptop"},
+		"public_key": {key(1)}, "address": {"10.0.0.5"}, "endpoint_ids": {fmt.Sprint(eps[0].ID)},
+	})
+	machines, _ := srv.store.ListMachines()
+	if len(machines) != 1 {
+		t.Fatalf("expected 1 machine, got %d", len(machines))
+	}
+	body := do(t, h, "GET", fmt.Sprintf("/machines/%d/config", machines[0].ID), cookies, nil).Body.String()
+	for _, want := range []string{`id="privkey"`, "Download ready-to-use .conf", "data-os-tabs", `id="os-panel-windows"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("own config page missing %q", want)
+		}
 	}
 }
