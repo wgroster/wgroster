@@ -171,7 +171,7 @@ func (s *Server) Handler() http.Handler {
 	// Monitoring.
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 
-	return s.accessLog(s.securityHeaders(mux))
+	return s.accessLog(s.securityHeaders(s.withFlashKey(mux)))
 }
 
 // serverError logs the underlying error and returns a generic 500 to the client

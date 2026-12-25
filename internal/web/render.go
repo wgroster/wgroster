@@ -272,12 +272,13 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title, act
 	if version == "dev" {
 		version = ""
 	}
+	flashOK, flashErr := s.flashFrom(r)
 	pd := pageData{
 		Title:      title,
 		Active:     active,
 		Session:    sess,
-		Flash:      r.URL.Query().Get("ok"),
-		Error:      r.URL.Query().Get("err"),
+		Flash:      flashOK,
+		Error:      flashErr,
 		AssetV:     s.assetVersion,
 		SelfEnroll: s.cfg.SelfEnroll,
 		HasPhoto:   hasPhoto,

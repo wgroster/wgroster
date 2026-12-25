@@ -2,7 +2,6 @@ package web
 
 import (
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -296,10 +295,6 @@ func (s *Server) handleDeleteMachine(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "machine.delete", m.OwnerUID+"/"+m.Name)
 	redirectMsg(w, r, "/", "ok", "Machine deleted")
-}
-
-func redirectMsg(w http.ResponseWriter, r *http.Request, path, key, msg string) {
-	http.Redirect(w, r, path+"?"+key+"="+url.QueryEscape(msg), http.StatusSeeOther)
 }
 
 func safeFilename(name string) string {

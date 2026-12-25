@@ -45,13 +45,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// sits outside it.
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	if !s.loginLimiter.allow(s.clientIP(r)) {
-		http.Redirect(w, r, "/login?err=Too+many+attempts,+try+again+later", http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", "Too many attempts, try again later")
 		return
 	}
 	uid := strings.TrimSpace(r.FormValue("uid"))
 	password := r.FormValue("password")
 	if uid == "" || password == "" {
-		http.Redirect(w, r, "/login?err=Missing+credentials", http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", "Missing credentials")
 		return
 	}
 	// Also rate-limit per username so distributing attempts across many source
@@ -59,14 +59,14 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// the directory compares logins: otherwise "Alice", " alice" or "alice  "
 	// would each get a fresh bucket while binding as the same account.
 	if !s.userLimiter.allow(ldap.FoldLogin(uid)) {
-		http.Redirect(w, r, "/login?err=Too+many+attempts,+try+again+later", http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", "Too many attempts, try again later")
 		return
 	}
 
 	// The local admin account is checked before LDAP.
 	if matched, ok := s.localAdminLogin(uid, password); matched {
 		if !ok {
-			http.Redirect(w, r, "/login?err=Invalid+credentials", http.StatusSeeOther)
+			redirectMsg(w, r, "/login", "err", "Invalid credentials")
 			return
 		}
 		if _, err := s.sess.Issue(w, uid, "", true, true); err != nil {
@@ -80,7 +80,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// With LDAP password login off, the form only serves the local admin: no
 	// bind is attempted, so it cannot be used to sidestep the OIDC provider.
 	if !s.cfg.LDAP.PasswordLoginEnabled() {
-		http.Redirect(w, r, "/login?err=Invalid+credentials", http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", "Invalid credentials")
 		return
 	}
 
@@ -88,10 +88,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	uid, name, photo, admin, err := s.auth.Authenticate(uid, password)
 	if err != nil {
 		if errors.Is(err, ldap.ErrInvalidCredentials) {
-			http.Redirect(w, r, "/login?err=Invalid+credentials", http.StatusSeeOther)
+			redirectMsg(w, r, "/login", "err", "Invalid credentials")
 			return
 		}
-		http.Redirect(w, r, "/login?err=Authentication+error", http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", "Authentication error")
 		return
 	}
 

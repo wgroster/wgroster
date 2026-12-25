@@ -328,7 +328,7 @@ func TestLDAPPasswordLoginDisabled(t *testing.T) {
 		t.Error("password form missing for the local admin")
 	}
 	w := do(t, h, "POST", "/login", nil, url.Values{"uid": {"alice"}, "password": {"s3cret"}})
-	if loc := w.Header().Get("Location"); loc != "/login?err=Invalid+credentials" {
+	if loc := w.Header().Get("Location"); !strings.HasPrefix(loc, "/login?err=Invalid+credentials&sig=") {
 		t.Errorf("directory user: redirected to %q, want invalid credentials", loc)
 	}
 	w = do(t, h, "POST", "/login", nil, url.Values{"uid": {"root"}, "password": {"pw"}})

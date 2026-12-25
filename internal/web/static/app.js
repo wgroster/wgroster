@@ -486,6 +486,7 @@
     if (!u.searchParams.has("ok") && !u.searchParams.has("err")) return;
     u.searchParams.delete("ok");
     u.searchParams.delete("err");
+    u.searchParams.delete("sig");
     window.history.replaceState({}, "", u.pathname + u.search + u.hash);
   }
 

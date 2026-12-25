@@ -10,7 +10,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -98,7 +97,7 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.loginLimiter.allow(s.clientIP(r)) {
-		http.Redirect(w, r, "/login?err=Too+many+attempts,+try+again+later", http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", "Too many attempts, try again later")
 		return
 	}
 	f := oidcFlow{Expires: time.Now().Add(oidcFlowTTL).Unix()}
@@ -113,7 +112,7 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	target, err := s.oidc.AuthURL(r.Context(), f.State, f.Nonce, f.Verifier)
 	if err != nil {
 		log.Printf("oidc: %v", err)
-		http.Redirect(w, r, "/login?err=Single+sign-on+is+unavailable", http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", "Single sign-on is unavailable")
 		return
 	}
 	raw, err := json.Marshal(f)
@@ -133,7 +132,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fail := func(msg string) {
-		http.Redirect(w, r, "/login?err="+url.QueryEscape(msg), http.StatusSeeOther)
+		redirectMsg(w, r, "/login", "err", msg)
 	}
 	flow, ok := s.readOIDCFlow(w, r)
 	q := r.URL.Query()
