@@ -6,7 +6,7 @@
   <span class="label mb-1">Icon</span>
   <div class="flex flex-wrap gap-2">
     {{range $name := iconNames}}
-    <label class="flex items-center gap-1.5 text-sm capitalize rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 dark:has-[:checked]:bg-emerald-950/40 has-[:checked]:text-emerald-800 dark:has-[:checked]:text-emerald-300">
+    <label class="flex items-center gap-1.5 text-sm capitalize rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50 dark:has-[:checked]:bg-blue-950/40 has-[:checked]:text-blue-800 dark:has-[:checked]:text-blue-300">
       <input type="radio" name="icon" value="{{$name}}" class="sr-only" {{if eq $name $}}checked{{end}}>
       {{machineIcon $name 18}}{{$name}}
     </label>

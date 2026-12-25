@@ -32,7 +32,7 @@
   summary:focus-visible,
   [data-dialog]:focus-visible,
   [data-tip]:focus-visible {
-    outline: 2px solid #10b981; /* emerald-500 */
+    outline: 2px solid #3b82f6; /* blue-500 */
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -45,7 +45,7 @@
   }
 
   ::selection {
-    background-color: rgba(16, 185, 129, 0.25);
+    background-color: rgba(59, 130, 246, 0.25);
   }
 }
 
@@ -76,12 +76,12 @@
     @apply block text-sm font-medium text-slate-700 dark:text-slate-300;
   }
   .input {
-    @apply rounded-lg border border-slate-300 bg-white px-3 py-2 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500;
+    @apply rounded-lg border border-slate-300 bg-white px-3 py-2 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:outline-hidden dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500;
   }
 
   /* Buttons: colour and default size; override the size with utilities. */
   .btn-primary {
-    @apply rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700;
+    @apply rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700;
   }
   .btn-secondary {
     @apply rounded-lg bg-slate-100 px-4 py-2 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700;
@@ -99,7 +99,7 @@
     @apply rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700;
   }
   .chip[aria-pressed="true"] {
-    @apply border-slate-900 bg-slate-900 text-white hover:bg-slate-900 dark:border-emerald-700 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-700;
+    @apply border-slate-900 bg-slate-900 text-white hover:bg-slate-900 dark:border-blue-600 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-600;
   }
 
   /* Tabs (role="tab"); app.js moves aria-selected and the panels' hidden. */
@@ -107,7 +107,7 @@
     @apply -mb-px border-b-2 border-transparent px-3 py-2 text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200;
   }
   .tab[aria-selected="true"] {
-    @apply border-emerald-600 font-medium text-emerald-700 dark:border-emerald-500 dark:text-emerald-400;
+    @apply border-blue-600 font-medium text-blue-700 dark:border-blue-400 dark:text-blue-400;
   }
 
   /* Theme switcher in the user menu; app.js sets aria-pressed. */
@@ -115,7 +115,7 @@
     @apply rounded-md border border-slate-200 px-2 py-1.5 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800;
   }
   .theme-btn[aria-pressed="true"] {
-    @apply border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600 dark:border-emerald-600 dark:hover:bg-emerald-600;
+    @apply border-blue-600 bg-blue-600 text-white hover:bg-blue-600 dark:border-blue-600 dark:hover:bg-blue-600;
   }
 
   /* Dropdown menus (details[data-menu] > summary + .menu-panel). */
@@ -143,7 +143,7 @@
 
   /* Text links and inline actions */
   .link {
-    @apply text-emerald-700 hover:underline dark:text-emerald-400;
+    @apply text-blue-700 hover:underline dark:text-blue-400;
   }
   .link-danger {
     @apply text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300;
@@ -175,7 +175,7 @@
     @apply bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300;
   }
   .badge-info {
-    @apply bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300;
+    @apply bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300;
   }
   .badge-extra {
     @apply bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300;

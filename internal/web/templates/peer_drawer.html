@@ -50,8 +50,8 @@
   </form>
 </div>
 {{else if eq .State "unlinked"}}
-<div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-sky-50 dark:bg-sky-950/30">
-  <h4 class="text-xs font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">{{if .Disabled}}Re-enable this machine{{else if .Pending}}Approve this machine{{else}}Link to {{.EndpointName}}{{end}}</h4>
+<div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-indigo-50 dark:bg-indigo-950/30">
+  <h4 class="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">{{if .Disabled}}Re-enable this machine{{else if .Pending}}Approve this machine{{else}}Link to {{.EndpointName}}{{end}}</h4>
   <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
     {{if .Disabled}}This machine was taken out of service in the portal, but the hub still carries its key — it keeps
     working until the concentrator drops it. Remove the peer there, or put the machine back into service here.{{else if .Pending}}This machine is registered in the portal but still awaiting approval, while the hub already

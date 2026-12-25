@@ -172,7 +172,7 @@
               {{range $.AllEndpoints}}
               <label class="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
                 <input type="checkbox" name="endpoint_ids" value="{{.ID}}" {{if index $m.SelectedIDs .ID}}checked{{end}}
-                       class="rounded-sm border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                       class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500">
                 {{.Name}}
               </label>
               {{else}}
