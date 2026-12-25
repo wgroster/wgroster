@@ -2311,3 +2311,30 @@ func TestAdminDestructiveActionsUI(t *testing.T) {
 		t.Errorf("upload token rendered %d times, only %d of them blurred", all, masked)
 	}
 }
+
+// TestAccountMenu: the avatar opens a menu that says who is signed in and
+// how (administrator, local account), offers a password change only to the
+// local account, and switches the theme through a radio group.
+func TestAccountMenu(t *testing.T) {
+	srv, h, cookies, _ := testServer(t) // local administrator "admin"
+	body := do(t, h, "GET", "/", cookies, nil).Body.String()
+	for _, want := range []string{"Account menu for admin", ">Administrator<", ">Local account<", `data-dialog="change-password"`, `role="radiogroup"`, `role="radio" data-theme="dark"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("local admin menu missing %q", want)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	if _, err := srv.sess.Issue(rec, "bob", "Bob Durand", false, false); err != nil {
+		t.Fatal(err)
+	}
+	body = do(t, h, "GET", "/", rec.Result().Cookies(), nil).Body.String()
+	if !strings.Contains(body, "Account menu for Bob Durand") {
+		t.Error("directory user menu does not name the user")
+	}
+	for _, unwanted := range []string{">Administrator<", ">Local account<", `data-dialog="change-password"`} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("directory user menu shows %q", unwanted)
+		}
+	}
+}

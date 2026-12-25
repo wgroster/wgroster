@@ -110,12 +110,12 @@
     @apply border-blue-600 font-medium text-blue-700 dark:border-blue-400 dark:text-blue-400;
   }
 
-  /* Theme switcher in the user menu; app.js sets aria-pressed. */
+  /* Theme switcher in the account menu: a radio group, app.js sets aria-checked. */
   .theme-btn {
-    @apply rounded-md border border-slate-200 px-2 py-1.5 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800;
+    @apply flex h-6 w-7 items-center justify-center rounded text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200;
   }
-  .theme-btn[aria-pressed="true"] {
-    @apply border-blue-600 bg-blue-600 text-white hover:bg-blue-600 dark:border-blue-600 dark:hover:bg-blue-600;
+  .theme-btn[aria-checked="true"] {
+    @apply bg-white text-slate-900 shadow-sm dark:bg-slate-600 dark:text-white;
   }
 
   /* Dropdown menus (details[data-menu] > summary + .menu-panel). */

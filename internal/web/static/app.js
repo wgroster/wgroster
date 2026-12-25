@@ -87,11 +87,29 @@
   function markTheme() {
     var cur = (window.WGTheme && window.WGTheme.get()) || "system";
     document.querySelectorAll("[data-theme]").forEach(function (b) {
-      // Styled by .theme-btn[aria-pressed="true"] in the CSS: classes toggled
-      // from JS are invisible to the Tailwind scanner, which only reads templates.
-      b.setAttribute("aria-pressed", b.getAttribute("data-theme") === cur ? "true" : "false");
+      // A radio group: the checked choice is the one tab stop (roving
+      // tabindex). Styled by .theme-btn[aria-checked="true"] in the CSS, since
+      // classes toggled from JS are invisible to the Tailwind scanner.
+      var on = b.getAttribute("data-theme") === cur;
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
     });
   }
+
+  // Arrow keys move through the theme radio group and apply the choice, as a
+  // native radio group would.
+  document.addEventListener("keydown", function (e) {
+    var b = e.target;
+    if (!b || !b.hasAttribute || !b.hasAttribute("data-theme")) return;
+    var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    var all = Array.prototype.slice.call(b.closest("[role=radiogroup]").querySelectorAll("[data-theme]"));
+    var next = all[(all.indexOf(b) + step + all.length) % all.length];
+    if (window.WGTheme) window.WGTheme.set(next.getAttribute("data-theme"));
+    markTheme();
+    next.focus();
+  });
 
   document.addEventListener("click", function (e) {
     // Close any open dropdown when the click lands outside it.
