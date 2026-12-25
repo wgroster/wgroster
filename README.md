@@ -25,7 +25,10 @@ concentrator).
   private key never reaches the server.
 - Generate a key pair **in the browser** (no `wg` CLI needed), or paste an
   existing one.
-- Download a ready-to-use `.conf`, or scan a **QR code** from the mobile app.
+- Download a ready-to-use `.conf`, or scan a **QR code** from the mobile app:
+  the private key is pasted into the page and filled in by the browser, never
+  sent to the server. The config page walks through the install on **Linux,
+  macOS, Windows and mobile**, opening on the visitor's platform.
 - Optional **scan-once self-enrollment** (`self_enroll`): name a device, the
   browser generates the keys and an IP is reserved on the spot, so a complete
   config/QR is shown immediately — it connects once an admin approves (guarded
@@ -35,7 +38,9 @@ concentrator).
 - Declare VPN **endpoints** (concentrators) with their public key, `host:port`,
   `AllowedIPs`, DNS, MTU and keepalive; each gets a rotatable **upload token**
   and a downloadable **concentrator `wg0.conf`** (interface + all peers).
-- Approve pending machines, or **create & activate** a machine directly.
+- Approve pending machines — their count sits next to **Machines** in the
+  navbar and filters the list in one click — or **create & activate** a machine
+  directly.
 - **Disable** a machine to take it out of service without deleting it: it leaves
   every concentrator's expected peer list but keeps its address, endpoint links
   and history, so enabling it again is one click.
@@ -46,6 +51,9 @@ concentrator).
   cannot be combined on one machine — WireGuard would route the shared networks
   through only one of the peers, leaving the other tunnel silently unused.
 - Edit everything (name, key, address, endpoints) from a clean modal.
+  Disable and delete sit in a per-row menu, behind confirmations that name the
+  machine and the consequence (released address, machines an endpoint deletion
+  cuts off). Upload tokens are blurred on screen until revealed.
 
 **Source of truth & drift detection**
 - Concentrators push `wg show dump`; wgroster compares it to the declared peers
@@ -69,7 +77,9 @@ concentrator).
   disabling them — a device nobody uses any more keeps a working peer otherwise.
 
 **Observability**
-- Live **status dashboard** (auto-refresh) with per-peer **throughput**.
+- Live **status dashboard** (auto-refresh) with per-peer **throughput**. It
+  counts machines connected apart from tunnels up: a machine linked to several
+  endpoints opens one tunnel to each, and is connected once one is up.
 - Click a peer for a **detail drawer**: rx/tx **traffic curves** (14-day
   history), recent reports, identity/drift, and remote-IP info — reverse DNS
   plus optional **offline GeoIP** (MaxMind, looked up locally, no external call).
@@ -89,7 +99,8 @@ concentrator).
 - HMAC-signed session cookies, CSRF protection, login rate-limiting.
 
 **UI & ops**
-- **System / Light / Dark** theme.
+- **System / Light / Dark** theme, keyboard- and screen-reader-friendly
+  (explanations behind badges open on hover, focus and tap).
 - Single static Go binary, pure-Go SQLite (no CGO), Docker image.
 - Front-end assets **self-hosted & embedded** (no CDN) → **strict CSP** (no
   inline JS/eval); content-hashed for cache-busting.
@@ -132,9 +143,12 @@ Prefer building from source? See [Binary](#binary) below.
 Open <http://127.0.0.1:8080>, sign in as `admin` / `admin`, then:
 
 1. **Endpoints** → create one (any public key / `host:port` works to explore).
-2. **My machines** → add a machine; click **Generate a keypair in your browser**.
-3. **Machines** (admin) → open the machine, assign an IP and the endpoint, save.
-4. Back to **My machines** → **View config** to download the `.conf` or QR code.
+2. **My machines** → **Add a device**; click **Generate a key pair in this
+   browser**, keep the private key it shows, name the machine and **Add**.
+3. **Machines** (admin) → **Review & approve**: check the IP, tick the endpoint,
+   **Approve & activate**.
+4. Back to **My machines** → **View config**, paste the private key, then
+   **Download ready-to-use .conf** or **Show QR code**.
 
 No LDAP, no WireGuard install required to try the flow.
 
@@ -574,6 +588,18 @@ an explicit `@source` limits content scanning to the templates.
 `npx @tailwindcss/cli` does not work here: v4 resolves `@import "tailwindcss"`
 from the input file's directory and would need a `node_modules` at the repo
 root.
+
+Shared UI pieces are components in `tailwind.input.css` (`@layer components`):
+`card`, `input`, `label`, `btn-primary` / `-secondary` / `-dark` / `-ghost`,
+`badge` with `badge-ok` / `-neutral` / `-warn` / `-orange` / `-danger` /
+`-info` / `-extra`, `chip`, `tab`, `link`, `menu-panel`, `code-block`… Use them
+instead of repeating utility lists; a utility next to one (`btn-secondary px-3
+py-1.5 text-sm`) adjusts it, since utilities win over components. Colours carry
+one meaning each: blue for actions, green only for online/OK, amber for what
+needs an action, red for drift. State that JavaScript changes is exposed as an
+ARIA attribute (`aria-pressed`, `aria-checked`, `aria-selected`) and styled
+from the CSS: classes added from JS are invisible to the Tailwind scanner, which
+reads only the templates.
 
 Run the checks: `gofmt -l . && go vet ./... && golangci-lint run ./... && go test ./...`
 (`golangci-lint` v2, configured in `.golangci.yml`).
