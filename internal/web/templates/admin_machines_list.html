@@ -35,7 +35,7 @@
   {{$m := .}}
   {{$pending := eq $m.M.Status "pending"}}
   {{$disabled := eq $m.M.Status "disabled"}}
-  <div class="m-item px-5 py-4 {{if $pending}}bg-amber-50/60 border-l-2 border-amber-400{{else if $disabled}}bg-slate-50 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-700{{end}}"
+  <div class="m-item px-5 py-4 {{if $pending}}bg-amber-50/60 dark:bg-amber-950/30 border-l-2 border-amber-400 dark:border-amber-600{{else if $disabled}}bg-slate-50 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-700{{end}}"
        data-status="{{$m.M.Status}}" data-online="{{if $m.Online}}1{{else}}0{{end}}"
        data-dormant="{{if $m.M.Dormant}}1{{else}}0{{end}}"
        {{/* Addresses and the key are in the haystack because "who is 10.0.0.7?"
