@@ -260,11 +260,19 @@ func (s *Server) buildStatus() ([]endpointStatus, error) {
 }
 
 // statusSummary wraps the per-endpoint statuses with network-wide totals.
+//
+// A machine linked to several endpoints opens one tunnel to each, so tunnels
+// and machines are counted apart: OnlineN/TunnelsN are expected tunnels (one
+// per machine and endpoint), ConnectedN/MachinesN distinct machines, connected
+// as soon as one of their tunnels is up.
 type statusSummary struct {
 	Endpoints  []endpointStatus
 	EndpointN  int
 	ReportingN int
-	OnlineN    int
+	OnlineN    int // expected tunnels up
+	TunnelsN   int // expected tunnels
+	ConnectedN int // machines with at least one tunnel up
+	MachinesN  int // machines expected on at least one endpoint
 	MissingN   int
 	UnlinkedN  int
 	ExtraN     int
@@ -272,6 +280,7 @@ type statusSummary struct {
 
 func summarize(es []endpointStatus) statusSummary {
 	sum := statusSummary{Endpoints: es, EndpointN: len(es)}
+	machines := map[string]bool{} // public key -> has a tunnel up
 	for _, e := range es {
 		if e.ReportFresh {
 			sum.ReportingN++
@@ -280,6 +289,19 @@ func summarize(es []endpointStatus) statusSummary {
 		sum.MissingN += e.Missing
 		sum.UnlinkedN += e.Unlinked
 		sum.ExtraN += e.Extra
+		for _, p := range e.Peers {
+			switch p.State {
+			case statePeerOnline, statePeerOffline, statePeerMissing: // expected here
+				sum.TunnelsN++
+				machines[p.PublicKey] = machines[p.PublicKey] || p.State == statePeerOnline
+			}
+		}
+	}
+	sum.MachinesN = len(machines)
+	for _, up := range machines {
+		if up {
+			sum.ConnectedN++
+		}
 	}
 	return sum
 }

@@ -9,16 +9,19 @@
     <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">endpoints reporting</div>
   </div>
   <div class="card p-4">
-    <div class="text-2xl font-semibold {{if .OnlineN}}text-emerald-600{{else}}text-slate-500 dark:text-slate-400{{end}}">{{.OnlineN}}</div>
-    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">peers online</div>
+    <div class="text-2xl font-semibold {{if .ConnectedN}}text-emerald-600 dark:text-emerald-400{{else}}text-slate-500 dark:text-slate-400{{end}}">{{.ConnectedN}}<span class="text-base text-slate-500 dark:text-slate-400">/{{.MachinesN}}</span></div>
+    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">machines connected</div>
+    {{/* Tunnels apart from machines: one machine linked to four endpoints is
+         one connected machine but four tunnels, which "peers online" blurred. */}}
+    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"><span class="cursor-help" title="A machine opens one tunnel to each endpoint it is linked to, and counts as connected as soon as one of them is up.">{{.OnlineN}}/{{.TunnelsN}} tunnel{{if ne .TunnelsN 1}}s{{end}} up</span></div>
   </div>
   <div class="card p-4{{if .MissingN}} border-red-200 dark:border-red-900{{end}}">
     <div class="text-2xl font-semibold {{if .MissingN}}text-red-600{{else}}text-slate-500 dark:text-slate-400{{end}}">{{.MissingN}}</div>
-    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">missing on hub</div>
+    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"><span class="cursor-help" title="Tunnels the portal expects but the concentrator does not carry: its configuration lags behind the portal.">tunnel{{if ne .MissingN 1}}s{{end}} missing on hub</span></div>
   </div>
   <div class="card p-4{{if .ExtraN}} border-purple-200 dark:border-purple-900{{end}}">
     <div class="text-2xl font-semibold {{if .ExtraN}}text-purple-600{{else}}text-slate-500 dark:text-slate-400{{end}}">{{.ExtraN}}</div>
-    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">unexpected</div>
+    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"><span class="cursor-help" title="Keys configured on a concentrator that no machine in the portal claims. Open the row to adopt the peer.">unknown peer{{if ne .ExtraN 1}}s{{end}} on hubs</span></div>
     {{if .UnlinkedN}}<div class="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5">+{{.UnlinkedN}} not linked here</div>{{end}}
   </div>
 </div>
