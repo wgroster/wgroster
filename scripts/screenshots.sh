@@ -20,7 +20,7 @@ HASH="$(printf 'admin' | "$TMP/wgroster" -hash-password)"
 cat > "$TMP/config.yaml" <<EOF
 listen: "127.0.0.1:$PORT"
 base_url: "http://127.0.0.1:$PORT"
-session_key: "screenshots-only"
+session_key: "screenshots-only-not-a-secret-0123456789"
 database: "$TMP/fake.db"
 vpn_cidr: "10.0.0.0/16"
 self_enroll: true

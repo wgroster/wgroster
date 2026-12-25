@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
 )
 
@@ -46,6 +47,15 @@ func main() {
 			log.Fatal(err)
 		}
 		log.Printf("wrote %s (%d KiB)", name, len(buf)/1024)
+	}
+
+	// Pin the light theme: the UI follows prefers-color-scheme, which headless
+	// Chrome inherits from the host OS, so a dark desktop would otherwise turn
+	// every README screenshot dark. status-dark.png opts in explicitly below.
+	if err := chromedp.Run(ctx, emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{
+		{Name: "prefers-color-scheme", Value: "light"},
+	})); err != nil {
+		log.Fatalf("emulate light theme: %v", err)
 	}
 
 	// Login page (before authenticating).
