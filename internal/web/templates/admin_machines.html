@@ -1,10 +1,14 @@
 {{define "content"}}
 <div class="flex items-center justify-between mb-6">
   <h1 class="page-title">Machines</h1>
+  <div class="flex flex-wrap items-center justify-end gap-2">
   {{if .Data.TotalPending}}
-    <span class="badge badge-warn gap-1.5 text-sm px-3 py-1">
+    {{/* A real link so it also works from a fresh load; on this page app.js
+         intercepts it and just presses the Pending chip. */}}
+    <a href="/admin/machines?filter=pending" data-filter-jump="pending" title="Show only machines awaiting approval"
+       class="badge badge-warn gap-1.5 text-sm px-3 py-1 hover:bg-amber-200 dark:hover:bg-amber-900/70">
       <span class="h-2 w-2 rounded-full bg-amber-500"></span>{{.Data.TotalPending}} pending approval{{if gt .Data.TotalPending 1}}s{{end}}
-    </span>
+    </a>
   {{end}}
   {{if .Data.LinksWithoutPSK}}
     <span class="badge badge-orange gap-1.5 text-sm px-3 py-1 cursor-help"
@@ -12,6 +16,7 @@
       {{.Data.LinksWithoutPSK}} link{{if gt .Data.LinksWithoutPSK 1}}s{{end}} without PSK
     </span>
   {{end}}
+  </div>
 </div>
 
 <details class="group card mb-6 overflow-hidden">

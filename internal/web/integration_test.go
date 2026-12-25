@@ -2204,6 +2204,11 @@ func TestNavPendingBadge(t *testing.T) {
 		}
 	}
 
+	// The page's own "N pending approvals" badge links to the Pending filter.
+	if body := do(t, h, "GET", "/admin/machines", cookies, nil).Body.String(); !strings.Contains(body, `href="/admin/machines?filter=pending"`) {
+		t.Error("machines page: pending badge does not link to the Pending filter")
+	}
+
 	rec := httptest.NewRecorder()
 	if _, err := srv.sess.Issue(rec, "bob", "", false, false); err != nil {
 		t.Fatal(err)

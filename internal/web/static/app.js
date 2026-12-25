@@ -391,6 +391,27 @@
     var emptyEl = document.getElementById(searchId + "-empty");
     if (!search && !document.querySelector(itemSel)) return;
     var filter = "all";
+    var chips = document.querySelectorAll("[" + chipAttr + "]");
+
+    // Press one chip (and only one), keep the choice in ?filter= so a reload
+    // or a shared link lands on the same view, then re-filter.
+    function select(name, updateURL) {
+      // Unknown names (a stale or hand-edited ?filter=) leave the chips alone.
+      var known = Array.prototype.some.call(chips, function (x) { return x.getAttribute(chipAttr) === name; });
+      if (!known) return false;
+      chips.forEach(function (x) {
+        x.setAttribute("aria-pressed", x.getAttribute(chipAttr) === name ? "true" : "false");
+      });
+      filter = name;
+      if (updateURL && window.history && window.history.replaceState) {
+        var u = new URL(window.location.href);
+        if (name === "all") u.searchParams.delete("filter");
+        else u.searchParams.set("filter", name);
+        window.history.replaceState({}, "", u.pathname + u.search + u.hash);
+      }
+      apply();
+      return true;
+    }
 
     function apply() {
       var items = document.querySelectorAll(itemSel);
@@ -423,18 +444,20 @@
     }
 
     if (search) search.addEventListener("input", apply);
-    document.querySelectorAll("[" + chipAttr + "]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        filter = b.getAttribute(chipAttr);
-        // The selected look comes from .chip[aria-pressed="true"] in the CSS,
-        // so screen readers and the styling read the same state.
-        document.querySelectorAll("[" + chipAttr + "]").forEach(function (x) {
-          x.setAttribute("aria-pressed", x === b ? "true" : "false");
-        });
-        apply();
+    // The selected look comes from .chip[aria-pressed="true"] in the CSS, so
+    // screen readers and the styling read the same state.
+    chips.forEach(function (b) {
+      b.addEventListener("click", function () { select(b.getAttribute(chipAttr), true); });
+    });
+    // Shortcut links (e.g. the "N pending approvals" badge) press a chip in
+    // place instead of reloading the page.
+    document.querySelectorAll("[data-filter-jump]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (select(a.getAttribute("data-filter-jump"), true)) e.preventDefault();
       });
     });
-    apply();
+    var initial = new URL(window.location.href).searchParams.get("filter");
+    if (!initial || !select(initial, false)) apply();
     filterAppliers.push(apply);
   }
 
