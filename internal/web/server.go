@@ -192,6 +192,13 @@ const contentSecurityPolicy = "default-src 'self'; " +
 	"img-src 'self'; font-src 'self'; connect-src 'self'; " +
 	"style-src 'self'; script-src 'self'"
 
+// permissionsPolicy turns off the browser features the portal never uses, so
+// an injected script or a compromised asset could not reach them either. The
+// clipboard is left alone: the copy buttons write to it.
+const permissionsPolicy = "accelerometer=(), browsing-topics=(), camera=(), display-capture=(), " +
+	"geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), " +
+	"payment=(), serial=(), usb=()"
+
 func pathID(r *http.Request) (int64, error) {
 	return strconv.ParseInt(r.PathValue("id"), 10, 64)
 }
@@ -203,6 +210,12 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("Permissions-Policy", permissionsPolicy)
+		// A page another site opens gets no handle on this window (and the
+		// other way round), and no other origin may embed our responses —
+		// avatars, configs — as images or scripts.
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		// Only advertise HSTS when we are (expected to be) served over HTTPS.
 		if s.cfg.CookieSecure {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
