@@ -102,9 +102,20 @@
     // Clicking the backdrop of a <dialog> closes it (target is the dialog itself).
     if (e.target.tagName === "DIALOG") { e.target.close(); return; }
 
-    var t = e.target.closest ? e.target.closest("[data-copy],[data-copy-text],[data-action],[data-dialog],[data-close],[data-flash-close],[data-theme],[data-confirm-ok],[data-toggle],[role=tab]") : null;
+    var t = e.target.closest ? e.target.closest("[data-copy],[data-copy-text],[data-action],[data-dialog],[data-close],[data-flash-close],[data-theme],[data-confirm-ok],[data-toggle],[data-reveal],[role=tab]") : null;
     if (!t) return;
 
+    if (t.hasAttribute("data-reveal")) {
+      // Unblur every .secret inside the target (CSS keys off data-revealed).
+      var box = document.getElementById(t.getAttribute("data-reveal"));
+      if (!box) return;
+      var shown = !box.hasAttribute("data-revealed");
+      box.toggleAttribute("data-revealed", shown);
+      t.setAttribute("aria-pressed", shown ? "true" : "false");
+      t.textContent = shown ? "hide" : "show";
+      t.setAttribute("aria-label", shown ? "Hide the token" : "Show the token");
+      return;
+    }
     if (t.hasAttribute("data-toggle")) {
       toggleRegion(t.getAttribute("data-toggle"));
       return;
@@ -405,6 +416,9 @@
   // request leaves htmx's timer running, so the next tick refreshes normally.
   function pollBlocked(el) {
     if (document.querySelector("dialog[open]")) return true;
+    // An open row menu would snap shut under a swap (Safari does not even
+    // focus the clicked <summary>, so the focus check below misses it).
+    if (el && el.querySelector && el.querySelector("details[data-menu][open]")) return true;
     var a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
     // Focus is inside the region about to be swapped (e.g. a keyboard-focused

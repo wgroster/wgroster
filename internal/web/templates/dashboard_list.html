@@ -42,7 +42,8 @@
       <a href="/machines/{{.M.ID}}/config" class="text-sm btn-dark px-3 py-1.5">View config</a>
       {{end}}
       <button type="button" data-dialog="edit-machine-{{.M.ID}}" class="text-sm btn-secondary px-3 py-1.5">Edit</button>
-      <form method="post" action="/machines/{{.M.ID}}/delete" data-confirm="Delete this machine?">
+      <form method="post" action="/machines/{{.M.ID}}/delete"
+            data-confirm="{{if eq .M.Status "pending"}}Delete {{.M.Name}}? Its approval request is withdrawn.{{else}}Delete {{.M.Name}}? Its configuration stops working once the concentrators update, and this cannot be undone.{{end}}">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <button class="text-sm link-danger px-2 py-1.5">Delete</button>
       </form>

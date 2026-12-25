@@ -85,35 +85,38 @@
   <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-4 text-sm">
     <details class="flex-1">
       <summary class="cursor-pointer text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white select-none">⚙ Concentrator setup</summary>
-      <div class="mt-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-3">
+      {{/* The token is blurred until revealed (screenshots, screen sharing);
+           the copy buttons still copy the real value. */}}
+      <div id="setup-{{$e.ID}}" class="mt-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-3">
         <div>
           <div class="flex items-center gap-2 mb-1">
             <span class="text-slate-500 dark:text-slate-400">Upload token</span>
             <button type="button" data-copy="#token-{{$e.ID}}" class="link">copy</button>
+            <button type="button" data-reveal="setup-{{$e.ID}}" aria-pressed="false" aria-label="Show the token" class="link">show</button>
             <form method="post" action="/admin/endpoints/{{$e.ID}}/regenerate-token" class="ml-auto"
-                  data-confirm="Regenerate the token? The concentrator must be updated.">
+                  data-confirm="Regenerate the upload token of {{$e.Name}}? Its agent stops authenticating until it is given the new token.">
               <input type="hidden" name="csrf" value="{{$.Session.CSRF}}">
               <button class="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white underline">regenerate</button>
             </form>
           </div>
-          <code id="token-{{$e.ID}}" class="block font-mono break-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1">{{$e.UploadToken}}</code>
+          <code id="token-{{$e.ID}}" class="block font-mono break-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1"><span class="secret">{{$e.UploadToken}}</span></code>
         </div>
         <div>
           <div class="flex items-center gap-2 mb-1"><span class="text-slate-500 dark:text-slate-400">Status push (cron)</span>
             <button type="button" data-copy="#push-{{$e.ID}}" class="link">copy</button></div>
-          <pre id="push-{{$e.ID}}" class="overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1">wg show all dump | curl -s -H "Authorization: Bearer {{$e.UploadToken}}" \
+          <pre id="push-{{$e.ID}}" class="overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1">wg show all dump | curl -s -H "Authorization: Bearer <span class="secret">{{$e.UploadToken}}</span>" \
   --data-binary @- {{$.Data.BaseURL}}/api/endpoints/{{$e.ID}}/status</pre>
         </div>
         <div>
           <div class="flex items-center gap-2 mb-1"><span class="text-slate-500 dark:text-slate-400">Expected peers</span>
             <button type="button" data-copy="#peers-{{$e.ID}}" class="link">copy</button></div>
-          <pre id="peers-{{$e.ID}}" class="overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1">curl -s -H "Authorization: Bearer {{$e.UploadToken}}" \
+          <pre id="peers-{{$e.ID}}" class="overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1">curl -s -H "Authorization: Bearer <span class="secret">{{$e.UploadToken}}</span>" \
   "{{$.Data.BaseURL}}/api/endpoints/{{$e.ID}}/expected-peers?format=wg"</pre>
         </div>
         <div>
           <div class="flex items-center gap-2 mb-1"><span class="text-slate-500 dark:text-slate-400">Fetch full config (wg0.conf)</span>
             <button type="button" data-copy="#pull-{{$e.ID}}" class="link">copy</button></div>
-          <pre id="pull-{{$e.ID}}" class="overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1">curl -s -H "Authorization: Bearer {{$e.UploadToken}}" \
+          <pre id="pull-{{$e.ID}}" class="overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1">curl -s -H "Authorization: Bearer <span class="secret">{{$e.UploadToken}}</span>" \
   "{{$.Data.BaseURL}}/api/endpoints/{{$e.ID}}/config" > /etc/wireguard/wg0.conf</pre>
         </div>
         <div>
@@ -124,7 +127,7 @@
         </div>
       </div>
     </details>
-    <form method="post" action="/admin/endpoints/{{$e.ID}}/delete" data-confirm="Delete endpoint {{$e.Name}}?">
+    <form method="post" action="/admin/endpoints/{{$e.ID}}/delete" data-confirm="Delete endpoint {{$e.Name}}?{{if $ev.ExpectedN}} {{$ev.ExpectedN}} active machine{{if gt $ev.ExpectedN 1}}s connect{{else}} connects{{end}} through it and will lose this connection.{{end}} This cannot be undone.">
       <input type="hidden" name="csrf" value="{{$.Session.CSRF}}">
       <button class="link-danger">Delete</button>
     </form>

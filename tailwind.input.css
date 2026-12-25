@@ -117,6 +117,23 @@
     @apply border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600 dark:border-emerald-600 dark:hover:bg-emerald-600;
   }
 
+  /* Dropdown menus (details[data-menu] > summary + .menu-panel). */
+  .menu-panel {
+    @apply absolute right-0 z-30 mt-1 rounded-xl border border-slate-200 bg-white py-1 text-left shadow-lg dark:border-slate-700 dark:bg-slate-900;
+  }
+  .menu-item {
+    @apply block w-full px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800;
+  }
+
+  /* Secrets shown on screen (upload tokens): blurred until an ancestor gets
+   * data-revealed. The text stays in the DOM, so copy buttons still work. */
+  .secret {
+    @apply blur-[4px] select-none;
+  }
+  [data-revealed] .secret {
+    @apply blur-none select-text;
+  }
+
   /* Text links and inline actions */
   .link {
     @apply text-emerald-700 hover:underline dark:text-emerald-400;

@@ -2269,3 +2269,45 @@ func TestOwnMachineConfigHelpers(t *testing.T) {
 		}
 	}
 }
+
+// TestAdminDestructiveActionsUI: disable/delete sit in a per-row menu with
+// confirmations that name what they act on, and the endpoint upload token is
+// only ever rendered inside a blurred .secret span.
+func TestAdminDestructiveActionsUI(t *testing.T) {
+	srv, h, cookies, csrf := testServer(t)
+	do(t, h, "POST", "/admin/endpoints", cookies, url.Values{
+		"csrf": {csrf}, "name": {"paris"}, "public_key": {key(2)},
+		"host_port": {"vpn-par:51820"}, "allowed_ips": {"192.168.1.0/24"},
+	})
+	eps, _ := srv.store.ListEndpoints()
+	ep := eps[0]
+	do(t, h, "POST", "/admin/machines", cookies, url.Values{
+		"csrf": {csrf}, "owner_uid": {"bob"}, "name": {"laptop"},
+		"public_key": {key(1)}, "address": {"10.0.0.5"}, "endpoint_ids": {fmt.Sprint(ep.ID)},
+	})
+
+	body := do(t, h, "GET", "/admin/machines", cookies, nil).Body.String()
+	for _, want := range []string{
+		`aria-label="More actions for laptop"`,
+		"Disable laptop (bob)?",
+		"Delete laptop (bob)? It is removed from every concentrator's expected peer list and its address 10.0.0.5 is released.",
+	} {
+		if !strings.Contains(body, want) {
+			i := strings.Index(body, "Delete laptop")
+			t.Errorf("machines page missing %q (rendered: %.200q)", want, body[max(i, 0):])
+		}
+	}
+
+	body = do(t, h, "GET", "/admin/endpoints", cookies, nil).Body.String()
+	if !strings.Contains(body, "Delete endpoint paris? 1 active machine connects through it") {
+		t.Error("endpoint delete confirmation does not say how many machines it affects")
+	}
+	tok := ep.UploadToken
+	if tok == "" {
+		t.Fatal("endpoint has no upload token")
+	}
+	all, masked := strings.Count(body, tok), strings.Count(body, `<span class="secret">`+tok+`</span>`)
+	if all == 0 || all != masked {
+		t.Errorf("upload token rendered %d times, only %d of them blurred", all, masked)
+	}
+}
