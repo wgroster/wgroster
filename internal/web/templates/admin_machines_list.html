@@ -15,7 +15,7 @@
       <span class="h-9 w-9 shrink-0 rounded-full bg-slate-900 text-white grid place-items-center text-sm font-semibold">{{initial $g.Name}}</span>
     {{end}}
     <div class="min-w-0">
-      <div class="font-medium text-slate-900 dark:text-slate-100 truncate">{{$g.Name}}{{if ne $g.Name $g.UID}} <span class="text-xs font-normal text-slate-400 dark:text-slate-500">{{$g.UID}}</span>{{end}}{{if $g.Orphaned}}
+      <div class="font-medium text-slate-900 dark:text-slate-100 truncate">{{$g.Name}}{{if ne $g.Name $g.UID}} <span class="text-xs font-normal text-slate-500 dark:text-slate-400">{{$g.UID}}</span>{{end}}{{if $g.Orphaned}}
         <span class="align-middle badge badge-danger cursor-help"
               title="This account is no longer in the directory{{if not $g.AbsentSince.IsZero}} (first seen missing {{ago $g.AbsentSince}}){{end}}">Not in directory</span>
       {{end}}</div>
@@ -44,7 +44,7 @@
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2">
-          <span class="text-slate-400 dark:text-slate-500 shrink-0">{{machineIcon $m.M.Icon 18}}</span>
+          <span class="text-slate-500 dark:text-slate-400 shrink-0">{{machineIcon $m.M.Icon 18}}</span>
           <span class="font-medium text-slate-900 dark:text-slate-100">{{$m.M.Name}}</span>
           {{if $pending}}
             <span class="badge badge-warn">Pending</span>
@@ -88,7 +88,7 @@
           {{end}}
         </div>
         {{/* Identity and provenance, below what the machine is doing now. */}}
-        <div class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+        <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           {{if and (not $pending) $m.M.ApprovedBy}}approved by {{$m.M.ApprovedBy}}{{if not $m.ApprovedAt.IsZero}} · {{ago $m.ApprovedAt}}{{end}} · {{end}}
           <button type="button" data-copy-text="{{$m.M.PublicKey}}" title="{{$m.M.PublicKey}} — click to copy"
                   class="font-mono hover:text-slate-700 dark:hover:text-slate-300">{{shortKey $m.M.PublicKey}}</button>
@@ -153,7 +153,7 @@
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <h3 class="font-semibold text-slate-900 dark:text-slate-100">{{if $pending}}Approve{{else}}Edit{{end}} machine</h3>
-          <button type="button" data-close aria-label="Close" class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 text-2xl leading-none">&times;</button>
+          <button type="button" data-close aria-label="Close" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-2xl leading-none">&times;</button>
         </div>
         <div class="p-6 space-y-4">
           <label class="label">Machine name
@@ -176,7 +176,7 @@
                 {{.Name}}
               </label>
               {{else}}
-              <span class="text-sm text-slate-400 dark:text-slate-500">No endpoint declared yet — create one first.</span>
+              <span class="text-sm text-slate-500 dark:text-slate-400">No endpoint declared yet — create one first.</span>
               {{end}}
             </div>
           </div>

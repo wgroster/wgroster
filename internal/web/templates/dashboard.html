@@ -5,7 +5,7 @@
      modal, so a stray click cannot dismiss a private key that is shown once. */}}
 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6">
   <h1 class="page-title">My machines</h1>
-  {{if .Data.Machines}}<span class="text-sm text-slate-500 dark:text-slate-400">{{len .Data.Machines}} machine{{if gt (len .Data.Machines) 1}}s{{end}}</span>{{end}}
+  {{if .Data.Machines}}<span class="text-sm text-slate-600 dark:text-slate-400">{{len .Data.Machines}} machine{{if gt (len .Data.Machines) 1}}s{{end}}</span>{{end}}
   <button type="button" data-toggle="add-device" aria-controls="add-device" aria-expanded="{{if .Data.Machines}}false{{else}}true{{end}}"
           class="ml-auto btn-primary inline-flex items-center gap-1.5 text-sm">
     <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
@@ -24,7 +24,7 @@
     </div>
     {{if .Data.Machines}}
     <button type="button" data-toggle="add-device" aria-controls="add-device" aria-label="Close"
-            class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
+            class="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
     {{end}}
   </div>
 

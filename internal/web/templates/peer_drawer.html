@@ -2,7 +2,7 @@
 <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start gap-3 sticky top-0 bg-white dark:bg-slate-900">
   <div class="min-w-0 flex-1">
     <div class="flex items-center gap-2">
-      {{if .MachineID}}<span class="text-slate-400 dark:text-slate-500 shrink-0">{{machineIcon .Icon 18}}</span>{{end}}
+      {{if .MachineID}}<span class="text-slate-500 dark:text-slate-400 shrink-0">{{machineIcon .Icon 18}}</span>{{end}}
       <span class="font-semibold text-slate-900 dark:text-slate-100 truncate">{{.Name}}</span>
       {{if eq .State "online"}}<span class="badge badge-ok">online</span>
       {{else if eq .State "offline"}}<span class="badge badge-neutral">offline</span>
@@ -15,7 +15,7 @@
     </div>
     <div class="text-sm text-slate-500 dark:text-slate-400">{{if .Owner}}{{.Owner}} · {{end}}{{.EndpointName}}</div>
   </div>
-  <button type="button" data-close aria-label="Close" class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
+  <button type="button" data-close aria-label="Close" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
 </div>
 
 {{/* Drift resolution: the hub carries a peer the portal does not expect here.
@@ -75,11 +75,11 @@
 <div class="p-5 space-y-6 text-sm">
   <!-- Traffic -->
   <section>
-    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">Traffic</h4>
+    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Traffic</h4>
     <div class="space-y-3">
       <div>
         <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400"><span>↓ download</span><span class="font-mono">{{humanBytes .RxRate}}/s · {{humanBytes .RX}} total</span></div>
-        <div class="text-emerald-500">{{if .RxSpark}}{{sparkline .RxSpark}}{{else}}<span class="text-xs text-slate-400 dark:text-slate-500">not enough history yet</span>{{end}}</div>
+        <div class="text-emerald-500">{{if .RxSpark}}{{sparkline .RxSpark}}{{else}}<span class="text-xs text-slate-500 dark:text-slate-400">not enough history yet</span>{{end}}</div>
       </div>
       <div>
         <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400"><span>↑ upload</span><span class="font-mono">{{humanBytes .TxRate}}/s · {{humanBytes .TX}} total</span></div>
@@ -90,30 +90,30 @@
 
   <!-- Identity & drift -->
   <section>
-    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">Identity</h4>
+    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Identity</h4>
     <dl class="space-y-1">
-      <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Address</dt><dd class="font-mono">{{if .Address}}{{.Address}}{{else}}—{{end}}</dd></div>
-      {{if .Endpoints}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Endpoints</dt><dd>{{range $i, $n := .Endpoints}}{{if $i}}, {{end}}{{$n}}{{end}}</dd></div>{{end}}
-      {{if .HubAllowedIPs}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">AllowedIPs (hub)</dt><dd class="font-mono {{if .AddrMismatch}}text-red-600 dark:text-red-400{{end}}">{{if .AddrMismatch}}⚠ {{end}}{{.HubAllowedIPs}}</dd></div>{{end}}
-      <div class="flex gap-2 items-center"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Public key</dt>
+      <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Address</dt><dd class="font-mono">{{if .Address}}{{.Address}}{{else}}—{{end}}</dd></div>
+      {{if .Endpoints}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Endpoints</dt><dd>{{range $i, $n := .Endpoints}}{{if $i}}, {{end}}{{$n}}{{end}}</dd></div>{{end}}
+      {{if .HubAllowedIPs}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">AllowedIPs (hub)</dt><dd class="font-mono {{if .AddrMismatch}}text-red-600 dark:text-red-400{{end}}">{{if .AddrMismatch}}⚠ {{end}}{{.HubAllowedIPs}}</dd></div>{{end}}
+      <div class="flex gap-2 items-center"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Public key</dt>
         <dd class="font-mono text-xs break-all flex-1"><code id="pk">{{.PublicKey}}</code></dd>
         <button type="button" data-copy="#pk" class="link text-xs shrink-0">copy</button>
       </div>
-      <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Handshake</dt><dd title="{{exact .LastHandshake}}">{{since .LastHandshake}}</dd></div>
-      {{if .HasFirstSeen}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">First seen</dt><dd title="{{exact .FirstSeen}}">{{ago .FirstSeen}}</dd></div>{{end}}
+      <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Handshake</dt><dd title="{{exact .LastHandshake}}">{{since .LastHandshake}}</dd></div>
+      {{if .HasFirstSeen}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">First seen</dt><dd title="{{exact .FirstSeen}}">{{ago .FirstSeen}}</dd></div>{{end}}
     </dl>
   </section>
 
   <!-- Remote -->
   <section>
-    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">Remote</h4>
+    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Remote</h4>
     <dl class="space-y-1">
-      <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Endpoint</dt><dd class="font-mono">{{if .RemoteEndpoint}}{{.RemoteEndpoint}}{{else}}—{{end}}</dd></div>
-      {{if .PTR}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Reverse DNS</dt><dd class="font-mono break-all">{{.PTR}}</dd></div>{{end}}
+      <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Endpoint</dt><dd class="font-mono">{{if .RemoteEndpoint}}{{.RemoteEndpoint}}{{else}}—{{end}}</dd></div>
+      {{if .PTR}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Reverse DNS</dt><dd class="font-mono break-all">{{.PTR}}</dd></div>{{end}}
       {{if .GeoEnabled}}
         {{if not .Geo.Empty}}
-        <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Location</dt><dd>{{with .Geo.City}}{{.}}, {{end}}{{.Geo.Country}}</dd></div>
-        {{if .Geo.ASN}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Network</dt><dd>{{.Geo.ASN}}{{with .Geo.Org}} · {{.}}{{end}}</dd></div>{{end}}
+        <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Location</dt><dd>{{with .Geo.City}}{{.}}, {{end}}{{.Geo.Country}}</dd></div>
+        {{if .Geo.ASN}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500 dark:text-slate-400">Network</dt><dd>{{.Geo.ASN}}{{with .Geo.Org}} · {{.}}{{end}}</dd></div>{{end}}
         {{end}}
       {{end}}
     </dl>
@@ -122,9 +122,9 @@
   <!-- Recent reports -->
   {{if .Recent}}
   <section>
-    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">Recent reports</h4>
+    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Recent reports</h4>
     <table class="w-full text-xs">
-      <thead class="text-left text-slate-400 dark:text-slate-500">
+      <thead class="text-left text-slate-500 dark:text-slate-400">
         <tr><th class="py-1 font-medium">When</th><th class="py-1 font-medium text-right">↓/s</th><th class="py-1 font-medium text-right">↑/s</th></tr>
       </thead>
       <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-mono">

@@ -30,7 +30,8 @@
   a:focus-visible,
   button:focus-visible,
   summary:focus-visible,
-  [data-dialog]:focus-visible {
+  [data-dialog]:focus-visible,
+  [data-tip]:focus-visible {
     outline: 2px solid #10b981; /* emerald-500 */
     outline-offset: 2px;
     border-radius: 6px;
@@ -132,6 +133,12 @@
   }
   [data-revealed] .secret {
     @apply blur-none select-text;
+  }
+
+  /* Hint bubble positioned by app.js (see initTips); fixed so it is never
+   * clipped by a scrolling table. */
+  .tip {
+    @apply pointer-events-none fixed z-50 max-w-xs rounded-md bg-slate-900 px-2 py-1 text-xs text-white shadow-lg dark:bg-slate-700;
   }
 
   /* Text links and inline actions */

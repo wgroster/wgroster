@@ -203,3 +203,22 @@ func TestMachineIconMarkup(t *testing.T) {
 		}
 	}
 }
+
+// TestTemplatesMutedTextContrast guards the muted-text colours: slate-400 on
+// white (about 2.6:1) and slate-500 on slate-900 (about 3.7:1) both fail WCAG
+// AA for body text, so the pair is written the other way round everywhere.
+func TestTemplatesMutedTextContrast(t *testing.T) {
+	entries, err := templatesFS.ReadDir("templates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		b, err := templatesFS.ReadFile("templates/" + e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "text-slate-400 dark:text-slate-500") {
+			t.Errorf("%s uses text-slate-400 dark:text-slate-500; use text-slate-500 dark:text-slate-400", e.Name())
+		}
+	}
+}

@@ -271,6 +271,78 @@
     next.focus();
   });
 
+  // Hints. Elements marked .cursor-help carry an explanation in title, which
+  // mouse users alone can see. Turn each into a hint that works everywhere:
+  // the text is copied into an sr-only span (read with the element by screen
+  // readers), the element becomes focusable unless it sits inside a control,
+  // and a bubble shows on hover, focus and tap. The native title is dropped so
+  // the two never show at once. Re-run on every htmx swap (polled lists).
+  var tipBox = null, tipOwner = null;
+  function tipBubble() {
+    if (!tipBox) {
+      tipBox = document.createElement("div");
+      tipBox.className = "tip";
+      tipBox.setAttribute("aria-hidden", "true"); // the sr-only copy is what is read
+      tipBox.hidden = true;
+      document.body.appendChild(tipBox);
+    }
+    return tipBox;
+  }
+  function showTip(el) {
+    var box = tipBubble();
+    box.textContent = el.getAttribute("data-tip");
+    box.hidden = false;
+    tipOwner = el;
+    var r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+    var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+    var top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = r.top - h - 6; // no room below: flip up
+    box.style.left = left + "px";
+    box.style.top = top + "px";
+  }
+  function hideTip() {
+    if (tipBox) tipBox.hidden = true;
+    tipOwner = null;
+  }
+  function initTips(root) {
+    (root || document).querySelectorAll(".cursor-help[title]").forEach(function (el) {
+      var text = el.getAttribute("title");
+      el.removeAttribute("title");
+      if (!text) return;
+      el.setAttribute("data-tip", text);
+      var sr = document.createElement("span");
+      sr.className = "sr-only";
+      sr.textContent = " (" + text + ")";
+      el.appendChild(sr);
+      if (!el.parentElement.closest("a,button,summary,label,[role=button]")) el.tabIndex = 0;
+    });
+  }
+  document.addEventListener("mouseover", function (e) {
+    var el = e.target.closest && e.target.closest("[data-tip]");
+    if (el && el !== tipOwner) showTip(el);
+    else if (!el && tipOwner && !tipOwner.contains(document.activeElement)) hideTip();
+  });
+  document.addEventListener("focusin", function (e) {
+    if (e.target.hasAttribute && e.target.hasAttribute("data-tip")) showTip(e.target);
+    else hideTip();
+  });
+  document.addEventListener("click", function (e) {
+    // Touch has no hover: a tap toggles the hint.
+    var el = e.target.closest && e.target.closest("[data-tip]");
+    if (!el) { hideTip(); return; }
+    if (el === tipOwner && e.pointerType === "touch") hideTip(); else showTip(el);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hideTip(); });
+  window.addEventListener("scroll", hideTip, { passive: true });
+  initTips();
+  // Whole document: after an outerHTML swap, detail.target is the element that
+  // was replaced, not the new one. Converted elements have no title left, so a
+  // rescan only touches what the swap brought in.
+  document.body.addEventListener("htmx:afterSwap", function () {
+    hideTip();
+    initTips();
+  });
+
   // Install instructions: open on the visitor's platform. The server renders
   // Linux selected, which is also the fallback for anything unrecognised.
   (function preselectOSTab() {

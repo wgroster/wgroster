@@ -12,7 +12,7 @@
   <div class="card p-5 flex flex-wrap items-center gap-4">
     <div class="flex-1 min-w-0">
       <div class="flex items-center gap-2">
-        <span class="text-slate-400 dark:text-slate-500 shrink-0">{{machineIcon .M.Icon 18}}</span>
+        <span class="text-slate-500 dark:text-slate-400 shrink-0">{{machineIcon .M.Icon 18}}</span>
         <span class="font-medium text-slate-900 dark:text-slate-100">{{.M.Name}}</span>
         {{if eq .M.Status "pending"}}
           <span class="badge badge-warn">Pending approval</span>
@@ -35,7 +35,7 @@
       {{if eq .M.Status "pending"}}
       <p class="text-xs text-amber-700 dark:text-amber-400 mt-1.5">An administrator will review it — nothing to do until then. Its configuration appears here once approved.</p>
       {{end}}
-      <div class="text-xs text-slate-400 dark:text-slate-500 font-mono mt-1.5 truncate">{{.M.PublicKey}}</div>
+      <div class="text-xs text-slate-500 dark:text-slate-400 font-mono mt-1.5 truncate">{{.M.PublicKey}}</div>
     </div>
     <div class="flex items-center gap-2">
       {{if eq .M.Status "active"}}
@@ -54,7 +54,7 @@
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <h3 class="font-semibold text-slate-900 dark:text-slate-100">Edit machine</h3>
-          <button type="button" data-close aria-label="Close" class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
+          <button type="button" data-close aria-label="Close" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
         </div>
         <div class="p-6 space-y-4">
           <label class="label">Machine name
@@ -64,7 +64,7 @@
           <label class="label">Public key
             <input name="public_key" required value="{{.M.PublicKey}}"
                    class="mt-1 w-full font-mono text-sm input"></label>
-          <p class="text-xs text-slate-400 dark:text-slate-500">Changing the public key sends this machine back for administrator approval. Your IP and endpoints are kept.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Changing the public key sends this machine back for administrator approval. Your IP and endpoints are kept.</p>
         </div>
         <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
           <button type="button" data-close class="btn-ghost">Cancel</button>

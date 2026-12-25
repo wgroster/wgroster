@@ -2,9 +2,9 @@
 <div class="flex items-center justify-between mb-6">
   <div>
     <h1 class="page-title">{{.Data.Machine.Name}}</h1>
-    {{if .Data.Foreign}}<p class="text-sm text-slate-500 dark:text-slate-400">owned by {{.Data.Machine.OwnerDisplay}}</p>{{end}}
+    {{if .Data.Foreign}}<p class="text-sm text-slate-600 dark:text-slate-400">owned by {{.Data.Machine.OwnerDisplay}}</p>{{end}}
   </div>
-  <a href="{{if .Data.Foreign}}/admin/machines{{else}}/{{end}}" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white">← Back</a>
+  <a href="{{if .Data.Foreign}}/admin/machines{{else}}/{{end}}" class="text-sm text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white">← Back</a>
 </div>
 
 {{if .Data.Updated}}

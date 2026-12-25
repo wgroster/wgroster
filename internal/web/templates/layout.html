@@ -42,7 +42,7 @@
         </summary>
         <div class="absolute right-0 mt-2 w-60 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg text-slate-700 dark:text-slate-200 py-2 z-30">
           <div class="px-3 py-1.5">
-            <div class="text-xs font-medium text-slate-400 dark:text-slate-500 mb-1.5">Theme</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Theme</div>
             <div class="grid grid-cols-3 gap-1">
               <button type="button" data-theme="system" aria-pressed="false" class="theme-btn">System</button>
               <button type="button" data-theme="light" aria-pressed="false" class="theme-btn">Light</button>
@@ -69,7 +69,7 @@
       <input type="hidden" name="csrf" value="{{.Session.CSRF}}">
       <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
         <h3 class="font-semibold text-slate-900 dark:text-slate-100">Change password</h3>
-        <button type="button" data-close aria-label="Close" class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
+        <button type="button" data-close aria-label="Close" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
       </div>
       <div class="p-6 space-y-4">
         <label class="label">Current password
@@ -81,7 +81,7 @@
         <label class="label">Confirm new password
           <input name="confirm_password" type="password" autocomplete="new-password" required minlength="8"
                  class="mt-1 w-full input"></label>
-        <p class="text-xs text-slate-400 dark:text-slate-500">At least 8 characters.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">At least 8 characters.</p>
       </div>
       <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
         <button type="button" data-close class="btn-ghost">Cancel</button>
@@ -106,6 +106,6 @@
     {{if .Error}}<div data-flash role="alert" class="relative mb-4 rounded-lg border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 px-4 py-3 pr-10 text-sm">{{.Error}}<button type="button" data-flash-close aria-label="Dismiss" class="absolute top-2 right-2 text-lg leading-none opacity-60 hover:opacity-100">&times;</button></div>{{end}}
     {{template "content" .}}
   </main>
-  <footer class="text-center text-xs text-slate-400 dark:text-slate-500 py-6">wgroster{{if .Version}} · <span class="font-mono">{{.Version}}</span>{{end}}</footer>
+  <footer class="text-center text-xs text-slate-600 dark:text-slate-400 py-6">wgroster{{if .Version}} · <span class="font-mono">{{.Version}}</span>{{end}}</footer>
 </body>
 </html>{{end}}

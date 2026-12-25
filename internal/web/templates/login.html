@@ -3,14 +3,14 @@
   <div class="text-center mb-8">
     <img src="/static/logo.svg?v={{.AssetV}}" alt="" class="mx-auto h-20 w-20 mb-4 drop-shadow-sm">
     <h1 class="page-title">wgroster</h1>
-    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Self-service WireGuard configs and live fleet status.</p>
+    <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Self-service WireGuard configs and live fleet status.</p>
   </div>
   <div class="card shadow-lg shadow-slate-200/60 dark:shadow-black/30 p-6 space-y-4">
     {{with .Data.OIDCLabel}}
     <a href="/login/oidc" class="block w-full text-center btn-primary">{{.}}</a>
     {{end}}
     {{if and .Data.OIDCLabel .Data.Password}}
-    <div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
+    <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
       <span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>or<span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>
     </div>
     {{end}}
