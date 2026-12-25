@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="flex items-center justify-between mb-6">
   <div>
-    <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{{.Data.Machine.Name}}</h1>
+    <h1 class="page-title">{{.Data.Machine.Name}}</h1>
     {{if .Data.Foreign}}<p class="text-sm text-slate-500 dark:text-slate-400">owned by {{.Data.Machine.OwnerDisplay}}</p>{{end}}
   </div>
   <a href="{{if .Data.Foreign}}/admin/machines{{else}}/{{end}}" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white">← Back</a>
@@ -32,20 +32,20 @@
   <form method="post" action="/machines/{{.Data.Machine.ID}}/psk"
         data-confirm="Generate the new configuration now? The current one stops working within a few minutes, until the device imports the new one.">
     <input type="hidden" name="csrf" value="{{.Data.CSRF}}">
-    <button class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg px-4 py-2">{{if .Data.Foreign}}Update configuration{{else}}Update my configuration{{end}}</button>
+    <button class="btn-primary text-sm">{{if .Data.Foreign}}Update configuration{{else}}Update my configuration{{end}}</button>
   </form>
 </div>
 {{end}}
 
 {{if .Data.Config}}
-<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 mb-6">
+<div class="card p-6 mb-6">
   <div class="flex items-center justify-between mb-3">
     <h2 class="font-medium text-slate-900 dark:text-slate-100">WireGuard configuration</h2>
     <div class="flex gap-2">
       <button type="button" data-copy="#conf"
-              class="text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg px-3 py-1.5">Copy</button>
+              class="text-sm btn-secondary px-3 py-1.5">Copy</button>
       <a href="/machines/{{.Data.Machine.ID}}/config?download=1" title="Config with a &lt;YOUR_PRIVATE_KEY&gt; placeholder you replace by hand after downloading"
-         class="text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg px-3 py-1.5">Download template</a>
+         class="text-sm btn-secondary px-3 py-1.5">Download template</a>
     </div>
   </div>
   <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
@@ -62,14 +62,14 @@
           data-confirm="Rotate the preshared keys? The current configuration stops working within a few minutes, until the device imports the new one.">
       <input type="hidden" name="csrf" value="{{.Data.CSRF}}">
       <input type="hidden" name="rotate" value="1">
-      <button class="text-sm text-amber-600 hover:text-amber-800 dark:hover:text-amber-500">Rotate preshared keys</button>
+      <button class="text-sm link-warn">Rotate preshared keys</button>
     </form>
   </div>
   {{end}}
 </div>
 
 {{if not .Data.Foreign}}
-<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs p-6">
+<div class="card p-6">
   <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">Mobile setup (QR code)</h2>
   <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
     Paste your <strong>private key</strong> below to build a complete config you can scan from the WireGuard
@@ -77,13 +77,13 @@
   </p>
   <div class="flex flex-wrap items-end gap-3 mb-4">
     <div class="flex-1 min-w-[16rem]">
-      <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Private key</label>
+      <label class="label mb-1">Private key</label>
       <input id="privkey" type="password" autocomplete="off" placeholder="contents of your privatekey file"
-             class="w-full font-mono text-sm rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+             class="w-full font-mono text-sm input">
     </div>
-    <button type="button" data-action="qr" class="bg-slate-900 hover:bg-slate-700 text-white text-sm font-medium rounded-lg px-4 py-2">Generate QR code</button>
+    <button type="button" data-action="qr" class="btn-dark text-sm font-medium">Generate QR code</button>
     <button type="button" data-action="download-complete" data-fname="{{.Data.Machine.Name}}" title="Config with your private key already filled in — built in your browser, ready to use"
-            class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg px-4 py-2">Download ready-to-use .conf</button>
+            class="btn-primary text-sm">Download ready-to-use .conf</button>
   </div>
   <p id="qrmsg" role="alert" class="text-sm text-red-600 mb-2 hidden"></p>
   <div id="qr" class="inline-block p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"></div>

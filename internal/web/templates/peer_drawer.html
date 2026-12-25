@@ -4,14 +4,14 @@
     <div class="flex items-center gap-2">
       {{if .MachineID}}<span class="text-slate-400 dark:text-slate-500 shrink-0">{{machineIcon .Icon 18}}</span>{{end}}
       <span class="font-semibold text-slate-900 dark:text-slate-100 truncate">{{.Name}}</span>
-      {{if eq .State "online"}}<span class="text-xs rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">online</span>
-      {{else if eq .State "offline"}}<span class="text-xs rounded-full bg-amber-100 text-amber-700 px-2 py-0.5">offline</span>
-      {{else if eq .State "missing"}}<span class="text-xs rounded-full bg-red-100 text-red-700 px-2 py-0.5">missing on hub</span>
+      {{if eq .State "online"}}<span class="badge badge-ok">online</span>
+      {{else if eq .State "offline"}}<span class="badge badge-neutral">offline</span>
+      {{else if eq .State "missing"}}<span class="badge badge-danger">missing on hub</span>
       {{else if eq .State "unlinked"}}
-        {{if .Disabled}}<span class="text-xs rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5">disabled</span>
-        {{else if .Pending}}<span class="text-xs rounded-full bg-amber-100 text-amber-700 px-2 py-0.5">pending approval</span>
-        {{else}}<span class="text-xs rounded-full bg-sky-100 text-sky-700 px-2 py-0.5">not linked here</span>{{end}}
-      {{else if eq .State "extra"}}<span class="text-xs rounded-full bg-purple-100 text-purple-700 px-2 py-0.5">unexpected</span>{{end}}
+        {{if .Disabled}}<span class="badge badge-neutral">disabled</span>
+        {{else if .Pending}}<span class="badge badge-warn">pending approval</span>
+        {{else}}<span class="badge badge-info">not linked here</span>{{end}}
+      {{else if eq .State "extra"}}<span class="badge badge-extra">unexpected</span>{{end}}
     </div>
     <div class="text-sm text-slate-500 dark:text-slate-400">{{if .Owner}}{{.Owner}} · {{end}}{{.EndpointName}}</div>
   </div>
@@ -35,18 +35,18 @@
     <input type="hidden" name="key" value="{{.PublicKey}}">
     <div class="grid grid-cols-2 gap-2">
       <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Owner (LDAP uid)
-        <input name="owner_uid" required placeholder="alice" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-2 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+        <input name="owner_uid" required placeholder="alice" class="mt-1 w-full input px-2 py-1.5 text-sm"></label>
       <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Machine name
-        <input name="name" required placeholder="laptop" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-2 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+        <input name="name" required placeholder="laptop" class="mt-1 w-full input px-2 py-1.5 text-sm"></label>
     </div>
     <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Address (VPN IP)
-      <input name="address" required value="{{.Suggested}}" class="mt-1 w-full font-mono rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-2 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+      <input name="address" required value="{{.Suggested}}" class="mt-1 w-full font-mono input px-2 py-1.5 text-sm"></label>
     {{if .SuggestedIsHub}}
       <p class="text-[11px] text-slate-500 dark:text-slate-400">Address already announced by the hub — nothing to change on the concentrator.</p>
     {{else if .HubAllowedIPs}}
       <p class="text-[11px] text-amber-700 dark:text-amber-500">The hub announces {{.HubAllowedIPs}}, which is unusable here (outside the pool or already taken). With another address, update the concentrator's AllowedIPs for this peer.</p>
     {{end}}
-    <button class="w-full rounded-lg px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium">Adopt &amp; activate on {{.EndpointName}}</button>
+    <button class="w-full btn-primary text-sm">Adopt &amp; activate on {{.EndpointName}}</button>
   </form>
 </div>
 {{else if eq .State "unlinked"}}
@@ -63,11 +63,11 @@
     <input type="hidden" name="endpoint" value="{{.EndpointID}}">
     <input type="hidden" name="key" value="{{.PublicKey}}">
     <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Address (VPN IP)
-      <input name="address" required value="{{.Suggested}}" class="mt-1 w-full font-mono rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 px-2 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+      <input name="address" required value="{{.Suggested}}" class="mt-1 w-full font-mono input px-2 py-1.5 text-sm"></label>
     {{if and .AddrMismatch .HubAllowedIPs}}
       <p class="text-[11px] text-amber-700 dark:text-amber-500">The hub announces {{.HubAllowedIPs}} for this key. Keep the portal address and update the concentrator, or enter the hub's address here if that is the correct one.</p>
     {{end}}
-    <button class="w-full rounded-lg px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium">{{if .Disabled}}Enable &amp; link to {{.EndpointName}}{{else if .Pending}}Approve &amp; link to {{.EndpointName}}{{else}}Link to {{.EndpointName}}{{end}}</button>
+    <button class="w-full btn-primary text-sm">{{if .Disabled}}Enable &amp; link to {{.EndpointName}}{{else if .Pending}}Approve &amp; link to {{.EndpointName}}{{else}}Link to {{.EndpointName}}{{end}}</button>
   </form>
 </div>
 {{end}}
@@ -97,7 +97,7 @@
       {{if .HubAllowedIPs}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">AllowedIPs (hub)</dt><dd class="font-mono {{if .AddrMismatch}}text-red-600 dark:text-red-400{{end}}">{{if .AddrMismatch}}⚠ {{end}}{{.HubAllowedIPs}}</dd></div>{{end}}
       <div class="flex gap-2 items-center"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Public key</dt>
         <dd class="font-mono text-xs break-all flex-1"><code id="pk">{{.PublicKey}}</code></dd>
-        <button type="button" data-copy="#pk" class="text-emerald-700 dark:text-emerald-400 hover:underline text-xs shrink-0">copy</button>
+        <button type="button" data-copy="#pk" class="link text-xs shrink-0">copy</button>
       </div>
       <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">Handshake</dt><dd title="{{exact .LastHandshake}}">{{since .LastHandshake}}</dd></div>
       {{if .HasFirstSeen}}<div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-400 dark:text-slate-500">First seen</dt><dd title="{{exact .FirstSeen}}">{{ago .FirstSeen}}</dd></div>{{end}}

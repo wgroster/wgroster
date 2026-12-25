@@ -47,3 +47,99 @@
     background-color: rgba(16, 185, 129, 0.25);
   }
 }
+
+/* Shared UI components. They live in the components layer, so any utility on
+ * the same element wins: size or spacing tweaks (`px-3 py-1.5 text-sm`,
+ * `w-full`, `font-mono`) are written next to the component class, never by
+ * forking the component's class list. */
+@layer components {
+  /* Layout */
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100;
+  }
+  .card {
+    @apply rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900;
+  }
+  .dialog-panel {
+    @apply w-[92vw] rounded-2xl bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-900/40 dark:bg-slate-900 dark:text-slate-100;
+  }
+
+  /* Forms */
+  .label {
+    @apply block text-sm font-medium text-slate-700 dark:text-slate-300;
+  }
+  .input {
+    @apply rounded-lg border border-slate-300 bg-white px-3 py-2 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-hidden dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500;
+  }
+
+  /* Buttons: colour and default size; override the size with utilities. */
+  .btn-primary {
+    @apply rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700;
+  }
+  .btn-secondary {
+    @apply rounded-lg bg-slate-100 px-4 py-2 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700;
+  }
+  /* High-emphasis neutral button; lifted in dark mode so it does not vanish
+   * into a slate-900 card. */
+  .btn-dark {
+    @apply rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600;
+  }
+  .btn-ghost {
+    @apply rounded-lg px-4 py-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800;
+  }
+  /* Filter chips: the selected one carries aria-pressed="true". */
+  .chip {
+    @apply rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700;
+  }
+  .chip[aria-pressed="true"] {
+    @apply border-slate-900 bg-slate-900 text-white hover:bg-slate-900 dark:border-emerald-700 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-700;
+  }
+
+  /* Theme switcher in the user menu; app.js sets aria-pressed. */
+  .theme-btn {
+    @apply rounded-md border border-slate-200 px-2 py-1.5 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800;
+  }
+  .theme-btn[aria-pressed="true"] {
+    @apply border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600 dark:border-emerald-600 dark:hover:bg-emerald-600;
+  }
+
+  /* Text links and inline actions */
+  .link {
+    @apply text-emerald-700 hover:underline dark:text-emerald-400;
+  }
+  .link-danger {
+    @apply text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300;
+  }
+  .link-warn {
+    @apply text-amber-600 hover:text-amber-800 dark:text-amber-500 dark:hover:text-amber-400;
+  }
+
+  /* Status badges. One meaning per colour, on every page:
+   * ok = online/live, neutral = offline/disabled/no data, warn = needs an
+   * action (pending) or stale, orange = PSK/dormant, danger = drift,
+   * info = unknown/not linked, extra = unexpected peer. */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs;
+  }
+  .badge-ok {
+    @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300;
+  }
+  .badge-neutral {
+    @apply bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300;
+  }
+  .badge-warn {
+    @apply bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300;
+  }
+  .badge-orange {
+    @apply bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300;
+  }
+  .badge-danger {
+    @apply bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300;
+  }
+  .badge-info {
+    @apply bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300;
+  }
+  .badge-extra {
+    @apply bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300;
+  }
+}

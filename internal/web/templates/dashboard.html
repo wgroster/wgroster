@@ -1,10 +1,10 @@
 {{define "content"}}
 <div class="flex items-center justify-between mb-6">
-  <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">My machines</h1>
+  <h1 class="page-title">My machines</h1>
   {{if .Data.Machines}}<span class="text-sm text-slate-400 dark:text-slate-500">{{len .Data.Machines}} machine{{if gt (len .Data.Machines) 1}}s{{end}}</span>{{end}}
 </div>
 
-<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 mb-8">
+<div class="card p-6 mb-8">
   <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">Add a machine</h2>
   <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
     Generate a key pair on your machine, then paste the <strong>public</strong> key below.
@@ -19,27 +19,27 @@
     <input type="hidden" name="csrf" value="{{.Session.CSRF}}">
     <div class="sm:col-span-3">{{template "icon_picker" "desktop"}}</div>
     <div>
-      <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Machine name</label>
-      <input name="name" required placeholder="laptop"
-             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+      <label for="machine-name" class="label mb-1">Machine name</label>
+      <input id="machine-name" name="name" required placeholder="laptop"
+             class="w-full input">
     </div>
     <div>
-      <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Public key</label>
+      <label for="public_key" class="label mb-1">Public key</label>
       <input id="public_key" name="public_key" required placeholder="abc...="
-             class="w-full font-mono text-sm rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+             class="w-full font-mono text-sm input">
     </div>
-    <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg px-4 py-2">Add</button>
+    <button class="btn-primary">Add</button>
   </form>
 
   <div class="mt-3 text-sm text-slate-500 dark:text-slate-400">
     No WireGuard CLI handy?
-    <button type="button" data-action="genkey" class="text-emerald-700 hover:underline font-medium">Generate a keypair in your browser</button>
+    <button type="button" data-action="genkey" class="link font-medium">Generate a keypair in your browser</button>
   </div>
-  <div id="keypair-out" role="status" tabindex="-1" class="hidden mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
-    <p class="text-amber-800 text-sm mb-2">⚠ Save this private key now — it is shown only here and is never sent to the server.</p>
+  <div id="keypair-out" role="status" tabindex="-1" class="hidden mt-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3">
+    <p class="text-amber-800 dark:text-amber-300 text-sm mb-2">⚠ Save this private key now — it is shown only here and is never sent to the server.</p>
     <div class="flex items-center gap-2">
       <span class="text-xs text-slate-500 dark:text-slate-400">Private key</span>
-      <button type="button" data-copy="#privkey-out" class="text-emerald-700 hover:underline text-xs">copy</button>
+      <button type="button" data-copy="#privkey-out" class="link text-xs">copy</button>
     </div>
     <code id="privkey-out" class="block font-mono text-sm break-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1 mt-1"></code>
     <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">The public key is filled in above — name your machine and click Add.</p>
@@ -47,7 +47,7 @@
 </div>
 
 {{if .SelfEnroll}}
-<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 mb-8">
+<div class="card p-6 mb-8">
   <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">Add a mobile device (scan to set up)</h2>
   <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
     Name your device and we'll generate the keys <strong>in your browser</strong> and show a QR to scan from the
@@ -55,12 +55,12 @@
   </p>
   <div class="flex flex-wrap items-end gap-3">
     <div class="flex-1 min-w-[12rem]">
-      <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Device name</label>
+      <label for="enroll-name" class="label mb-1">Device name</label>
       <input id="enroll-name" placeholder="my-phone"
-             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+             class="w-full input">
     </div>
     <button type="button" data-action="enroll" data-csrf="{{.Session.CSRF}}"
-            class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg px-4 py-2">Generate &amp; show QR</button>
+            class="btn-primary">Generate &amp; show QR</button>
   </div>
   {{/* Outside a form, so the enroll script reads the choice from this container
        (radios group by form owner, keeping it independent of the form above). */}}
@@ -74,8 +74,8 @@
       </div>
       <pre id="enroll-conf" class="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 overflow-x-auto whitespace-pre"></pre>
       <div class="flex gap-2 mt-2">
-        <button type="button" data-copy="#enroll-conf" class="text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg px-3 py-1.5">Copy</button>
-        <button type="button" data-action="download-el" data-target="#enroll-conf" data-fname="wgroster" class="text-sm bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5">Download .conf</button>
+        <button type="button" data-copy="#enroll-conf" class="text-sm btn-secondary px-3 py-1.5">Copy</button>
+        <button type="button" data-action="download-el" data-target="#enroll-conf" data-fname="wgroster" class="text-sm btn-primary px-3 py-1.5">Download .conf</button>
       </div>
     </div>
   </div>

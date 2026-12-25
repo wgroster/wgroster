@@ -87,10 +87,9 @@
   function markTheme() {
     var cur = (window.WGTheme && window.WGTheme.get()) || "system";
     document.querySelectorAll("[data-theme]").forEach(function (b) {
-      var on = b.getAttribute("data-theme") === cur;
-      b.classList.toggle("bg-emerald-600", on);
-      b.classList.toggle("text-white", on);
-      b.classList.toggle("border-emerald-600", on);
+      // Styled by .theme-btn[aria-pressed="true"] in the CSS: classes toggled
+      // from JS are invisible to the Tailwind scanner, which only reads templates.
+      b.setAttribute("aria-pressed", b.getAttribute("data-theme") === cur ? "true" : "false");
     });
   }
 
@@ -427,12 +426,11 @@
     document.querySelectorAll("[" + chipAttr + "]").forEach(function (b) {
       b.addEventListener("click", function () {
         filter = b.getAttribute(chipAttr);
+        // The selected look comes from .chip[aria-pressed="true"] in the CSS,
+        // so screen readers and the styling read the same state.
         document.querySelectorAll("[" + chipAttr + "]").forEach(function (x) {
-          x.classList.remove("bg-slate-900", "text-white");
-          x.classList.add("bg-slate-100", "text-slate-700");
+          x.setAttribute("aria-pressed", x === b ? "true" : "false");
         });
-        b.classList.add("bg-slate-900", "text-white");
-        b.classList.remove("bg-slate-100", "text-slate-700");
         apply();
       });
     });

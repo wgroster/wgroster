@@ -2,12 +2,12 @@
 <div class="max-w-sm mx-auto mt-12 sm:mt-20">
   <div class="text-center mb-8">
     <img src="/static/logo.svg?v={{.AssetV}}" alt="" class="mx-auto h-20 w-20 mb-4 drop-shadow-sm">
-    <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">wgroster</h1>
+    <h1 class="page-title">wgroster</h1>
     <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Self-service WireGuard configs and live fleet status.</p>
   </div>
-  <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-lg shadow-slate-200/60 dark:shadow-black/30 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+  <div class="card shadow-lg shadow-slate-200/60 dark:shadow-black/30 p-6 space-y-4">
     {{with .Data.OIDCLabel}}
-    <a href="/login/oidc" class="block w-full text-center bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg px-4 py-2">{{.}}</a>
+    <a href="/login/oidc" class="block w-full text-center btn-primary">{{.}}</a>
     {{end}}
     {{if and .Data.OIDCLabel .Data.Password}}
     <div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
@@ -17,16 +17,16 @@
     {{if .Data.Password}}
     <form method="post" action="/login" class="space-y-4">
       <div>
-        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Username</label>
-        <input name="uid" {{if not .Data.OIDCLabel}}autofocus {{end}}autocomplete="username" required
-               class="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+        <label for="login-uid" class="label mb-1">Username</label>
+        <input id="login-uid" name="uid" {{if not .Data.OIDCLabel}}autofocus {{end}}autocomplete="username" required
+               class="w-full input">
       </div>
       <div>
-        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Password</label>
-        <input name="password" type="password" autocomplete="current-password" required
-               class="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500">
+        <label for="login-password" class="label mb-1">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required
+               class="w-full input">
       </div>
-      <button class="w-full {{if .Data.OIDCLabel}}bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100{{else}}bg-emerald-600 hover:bg-emerald-700 text-white{{end}} font-medium rounded-lg px-4 py-2">Sign in</button>
+      <button class="w-full font-medium {{if .Data.OIDCLabel}}btn-secondary{{else}}btn-primary{{end}}">Sign in</button>
     </form>
     {{end}}
   </div>

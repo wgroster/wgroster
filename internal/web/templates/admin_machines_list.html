@@ -7,7 +7,7 @@
      hx-get="/admin/machines/list" hx-trigger="every 20s" hx-target="#m-list" hx-swap="outerHTML">
 {{range .Groups}}
 {{$g := .}}
-<section class="m-group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+<section class="m-group card overflow-hidden">
   <header class="flex items-center gap-3 px-5 py-4 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
     {{if $g.HasPhoto}}
       <img src="/avatar/{{$g.UID}}" alt="" loading="lazy" class="h-9 w-9 shrink-0 rounded-full object-cover bg-slate-200 dark:bg-slate-700">
@@ -16,7 +16,7 @@
     {{end}}
     <div class="min-w-0">
       <div class="font-medium text-slate-900 dark:text-slate-100 truncate">{{$g.Name}}{{if ne $g.Name $g.UID}} <span class="text-xs font-normal text-slate-400 dark:text-slate-500">{{$g.UID}}</span>{{end}}{{if $g.Orphaned}}
-        <span class="align-middle text-xs rounded-full bg-red-100 text-red-700 px-2 py-0.5 cursor-help"
+        <span class="align-middle badge badge-danger cursor-help"
               title="This account is no longer in the directory{{if not $g.AbsentSince.IsZero}} (first seen missing {{ago $g.AbsentSince}}){{end}}">Not in directory</span>
       {{end}}</div>
       <div class="text-xs text-slate-500 dark:text-slate-400">
@@ -47,22 +47,22 @@
           <span class="text-slate-400 dark:text-slate-500 shrink-0">{{machineIcon $m.M.Icon 18}}</span>
           <span class="font-medium text-slate-900 dark:text-slate-100">{{$m.M.Name}}</span>
           {{if $pending}}
-            <span class="text-xs rounded-full bg-amber-200 text-amber-800 px-2 py-0.5">Pending</span>
+            <span class="badge badge-warn">Pending</span>
           {{else if $disabled}}
-            <span class="text-xs rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 cursor-help"
+            <span class="badge badge-neutral cursor-help"
                   title="Taken out of service — excluded from every concentrator's expected peer list">Disabled</span>
           {{else if $m.Online}}
-            <span class="text-xs rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">● Online</span>
+            <span class="badge badge-ok">● Online</span>
           {{else if $m.HubStale}}
             {{/* Nothing has been reported by the hub carrying this machine, so
                  "offline" would be a claim nobody checked. */}}
-            <span class="text-xs rounded-full bg-sky-100 text-sky-700 px-2 py-0.5 cursor-help"
+            <span class="badge badge-info cursor-help"
                   title="{{$m.HubHint}}">? Unknown</span>
           {{else}}
-            <span class="text-xs rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5">○ Offline</span>
+            <span class="badge badge-neutral">○ Offline</span>
           {{end}}
           {{if $m.M.Dormant}}
-            <span class="text-xs rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 cursor-help"
+            <span class="badge badge-orange cursor-help"
                   title="Not seen for longer than dormant_days — flagged {{ago $m.M.DormantSince}}">Dormant</span>
           {{end}}
         </div>
@@ -103,39 +103,39 @@
         <button type="button" title="Live status on {{.Name}}" aria-label="Live status on {{.Name}}"
                 hx-get="/admin/peer?endpoint={{.ID}}&key={{urlquery $m.M.PublicKey}}"
                 hx-target="#peer-drawer-body" data-dialog="peer-drawer"
-                class="text-sm rounded-lg px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">{{if eq (len $m.Endpoints) 1}}Status{{else}}{{.Name}}{{end}}</button>
+                class="text-sm btn-secondary px-3 py-1.5">{{if eq (len $m.Endpoints) 1}}Status{{else}}{{.Name}}{{end}}</button>
         {{end}}
         {{end}}
         {{if and (not $pending) (not $disabled) $m.Endpoints}}
         <a href="/machines/{{$m.M.ID}}/config" title="View and download this machine's configuration"
-           class="text-sm rounded-lg px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">Config</a>
+           class="text-sm btn-secondary px-3 py-1.5">Config</a>
         {{end}}
         <button type="button" data-dialog="edit-{{$m.M.ID}}"
-                class="text-sm rounded-lg px-3 py-1.5 {{if $pending}}bg-emerald-600 hover:bg-emerald-700 text-white{{else}}bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300{{end}}">
+                class="text-sm {{if $pending}}btn-primary{{else}}btn-secondary{{end}} px-3 py-1.5">
           {{if $pending}}Review &amp; approve{{else}}Edit{{end}}
         </button>
         {{if $disabled}}
         <form method="post" action="/admin/machines/{{$m.M.ID}}/enable">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
           <button title="Put this machine back into service"
-                  class="text-sm rounded-lg px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white">Enable</button>
+                  class="text-sm btn-primary px-3 py-1.5">Enable</button>
         </form>
         {{else if not $pending}}
         <form method="post" action="/admin/machines/{{$m.M.ID}}/disable"
               data-confirm="Disable this machine? It drops out of every concentrator's expected peer list, but keeps its address and endpoints.">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
           <button title="Take this machine out of service without deleting it"
-                  class="text-sm text-amber-600 hover:text-amber-800 dark:hover:text-amber-500 px-1">Disable</button>
+                  class="text-sm link-warn px-1">Disable</button>
         </form>
         {{end}}
         <form method="post" action="/admin/machines/{{$m.M.ID}}/delete" data-confirm="Delete this machine?">
           <input type="hidden" name="csrf" value="{{$.CSRF}}">
-          <button class="text-sm text-red-600 hover:text-red-800 px-1">Delete</button>
+          <button class="text-sm link-danger px-1">Delete</button>
         </form>
       </div>
     </div>
 
-    <dialog id="edit-{{$m.M.ID}}" class="rounded-2xl p-0 w-[92vw] max-w-lg shadow-xl backdrop:bg-slate-900/40 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+    <dialog id="edit-{{$m.M.ID}}" class="dialog-panel max-w-lg">
       <form method="post" action="/admin/machines/{{$m.M.ID}}">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -143,18 +143,18 @@
           <button type="button" data-close aria-label="Close" class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 text-2xl leading-none">&times;</button>
         </div>
         <div class="p-6 space-y-4">
-          <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Machine name
+          <label class="label">Machine name
             <input name="name" required value="{{$m.M.Name}}"
-                   class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+                   class="mt-1 w-full input"></label>
           {{template "icon_picker" $m.M.Icon}}
-          <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Public key
+          <label class="label">Public key
             <input name="public_key" required value="{{$m.M.PublicKey}}"
-                   class="mt-1 w-full font-mono text-sm rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
-          <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Address (VPN IP)
+                   class="mt-1 w-full font-mono text-sm input"></label>
+          <label class="label">Address (VPN IP)
             <input name="address" required value="{{if $m.M.Address}}{{$m.M.Address}}{{else}}{{$.SuggestedIP}}{{end}}"
-                   class="mt-1 w-full font-mono text-sm rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"></label>
+                   class="mt-1 w-full font-mono text-sm input"></label>
           <div>
-            <span class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Endpoints</span>
+            <span class="label mb-1">Endpoints</span>
             <div class="flex flex-wrap gap-2">
               {{range $.AllEndpoints}}
               <label class="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
@@ -169,8 +169,8 @@
           </div>
         </div>
         <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
-          <button type="button" data-close class="rounded-lg px-4 py-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
-          <button class="rounded-lg px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium">{{if $pending}}Approve &amp; activate{{else}}Save changes{{end}}</button>
+          <button type="button" data-close class="btn-ghost">Cancel</button>
+          <button class="btn-primary">{{if $pending}}Approve &amp; activate{{else}}Save changes{{end}}</button>
         </div>
       </form>
     </dialog>
