@@ -102,8 +102,17 @@
     // Clicking the backdrop of a <dialog> closes it (target is the dialog itself).
     if (e.target.tagName === "DIALOG") { e.target.close(); return; }
 
-    var t = e.target.closest ? e.target.closest("[data-copy],[data-copy-text],[data-action],[data-dialog],[data-close],[data-flash-close],[data-theme],[data-confirm-ok]") : null;
+    var t = e.target.closest ? e.target.closest("[data-copy],[data-copy-text],[data-action],[data-dialog],[data-close],[data-flash-close],[data-theme],[data-confirm-ok],[data-toggle],[role=tab]") : null;
     if (!t) return;
+
+    if (t.hasAttribute("data-toggle")) {
+      toggleRegion(t.getAttribute("data-toggle"));
+      return;
+    }
+    if (t.getAttribute("role") === "tab") {
+      selectTab(t);
+      return;
+    }
 
     if (t.hasAttribute("data-confirm-ok")) {
       var pf = pendingForm;
@@ -193,6 +202,60 @@
     } else if (action === "enroll") {
       enroll(t);
     }
+  });
+
+  // Disclosure panels: every [data-toggle=id] control shows/hides #id and
+  // mirrors the state in aria-expanded. Opening moves focus to the first field
+  // of the visible tab, since that is what the user opened the panel to fill.
+  function toggleRegion(id) {
+    var region = document.getElementById(id);
+    if (!region) return;
+    var open = !region.classList.toggle("hidden");
+    // Only openers outside the panel carry aria-expanded; a close button
+    // inside it is gone whenever the panel is collapsed.
+    var controls = Array.prototype.filter.call(document.querySelectorAll('[data-toggle="' + id + '"]'),
+      function (c) { return !region.contains(c); });
+    controls.forEach(function (c) { c.setAttribute("aria-expanded", open ? "true" : "false"); });
+    if (open) {
+      // offsetParent is null for anything inside a hidden tab panel.
+      var field = Array.prototype.find.call(
+        region.querySelectorAll('input:not([type=hidden]):not([type=radio])'),
+        function (f) { return f.offsetParent !== null; });
+      if (field) field.focus();
+    } else {
+      // Focus was inside the panel that just vanished: hand it back to the
+      // opener outside it rather than dropping it on <body>.
+      if (controls[0]) controls[0].focus();
+    }
+  }
+
+  // Tabs (WAI-ARIA pattern): one selected tab, its panel shown, the others
+  // hidden and out of the tab order; arrow keys move between tabs.
+  function selectTab(tab) {
+    var list = tab.closest("[role=tablist]");
+    if (!list) return;
+    list.querySelectorAll("[role=tab]").forEach(function (x) {
+      var on = x === tab;
+      x.setAttribute("aria-selected", on ? "true" : "false");
+      x.setAttribute("tabindex", on ? "0" : "-1");
+      var panel = document.getElementById(x.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !on;
+    });
+  }
+
+  document.addEventListener("keydown", function (e) {
+    var tab = e.target;
+    if (!tab || !tab.getAttribute || tab.getAttribute("role") !== "tab") return;
+    var tabs = Array.prototype.slice.call(tab.closest("[role=tablist]").querySelectorAll("[role=tab]"));
+    var i = tabs.indexOf(tab), next = null;
+    if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+    else if (e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
+    else if (e.key === "Home") next = tabs[0];
+    else if (e.key === "End") next = tabs[tabs.length - 1];
+    if (!next) return;
+    e.preventDefault();
+    selectTab(next);
+    next.focus();
   });
 
   // Self-enrollment: generate keys in the browser, reserve an IP server-side,

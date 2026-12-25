@@ -4,7 +4,7 @@
 {{if not .Machines}}
   <div class="text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 py-12">
     <div class="text-3xl text-slate-300 dark:text-slate-600 mb-2">⌗</div>
-    <p class="text-slate-500 dark:text-slate-400 text-sm">No machine yet. Add one above to get started.</p>
+    <p class="text-slate-500 dark:text-slate-400 text-sm">No device yet. Add your first one with the form above.</p>
   </div>
 {{else}}
 <div class="space-y-3">
@@ -32,6 +32,9 @@
         {{if .M.Dormant}}<span class="badge badge-orange cursor-help" title="This device has not connected for a long time">Dormant</span>{{end}}
         {{if and (eq .M.Status "active") .MissingPSK}}<a href="/machines/{{.M.ID}}/config" class="badge badge-orange hover:bg-orange-200 dark:hover:bg-orange-900/70" title="A preshared key can be added to this machine's configuration — open it to update">Configuration update available</a>{{end}}
       </div>
+      {{if eq .M.Status "pending"}}
+      <p class="text-xs text-amber-700 dark:text-amber-400 mt-1.5">An administrator will review it — nothing to do until then. Its configuration appears here once approved.</p>
+      {{end}}
       <div class="text-xs text-slate-400 dark:text-slate-500 font-mono mt-1.5 truncate">{{.M.PublicKey}}</div>
     </div>
     <div class="flex items-center gap-2">

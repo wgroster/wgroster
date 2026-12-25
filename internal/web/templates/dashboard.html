@@ -1,86 +1,125 @@
 {{define "content"}}
-<div class="flex items-center justify-between mb-6">
+{{/* The machine list comes first: it is what a returning user opens the page
+     for. Adding a device lives in a panel the header button reveals; it starts
+     open only for a user who has no machine yet. It is an inline panel, not a
+     modal, so a stray click cannot dismiss a private key that is shown once. */}}
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6">
   <h1 class="page-title">My machines</h1>
-  {{if .Data.Machines}}<span class="text-sm text-slate-400 dark:text-slate-500">{{len .Data.Machines}} machine{{if gt (len .Data.Machines) 1}}s{{end}}</span>{{end}}
+  {{if .Data.Machines}}<span class="text-sm text-slate-500 dark:text-slate-400">{{len .Data.Machines}} machine{{if gt (len .Data.Machines) 1}}s{{end}}</span>{{end}}
+  <button type="button" data-toggle="add-device" aria-controls="add-device" aria-expanded="{{if .Data.Machines}}false{{else}}true{{end}}"
+          class="ml-auto btn-primary inline-flex items-center gap-1.5 text-sm">
+    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+    Add a device
+  </button>
 </div>
 
-<div class="card p-6 mb-8">
-  <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">Add a machine</h2>
-  <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-    Generate a key pair on your machine, then paste the <strong>public</strong> key below.
-    The private key never leaves your device.
-  </p>
-  <div class="relative mb-4">
-    <pre id="keygen" class="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 pr-16 overflow-x-auto">wg genkey | tee privatekey | wg pubkey</pre>
-    <button type="button" data-copy="#keygen"
-            class="absolute top-2 right-2 text-xs bg-white/10 hover:bg-white/20 text-slate-200 rounded-sm px-2 py-1">copy</button>
+<section id="add-device" aria-labelledby="add-device-title" class="card mb-8{{if .Data.Machines}} hidden{{end}}">
+  <div class="px-6 pt-5 flex items-start gap-4">
+    <div class="flex-1">
+      <h2 id="add-device-title" class="font-medium text-slate-900 dark:text-slate-100">Add a device</h2>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        Its private key is created on your side and never reaches the server.
+        The tunnel works once an administrator approves the device.
+      </p>
+    </div>
+    {{if .Data.Machines}}
+    <button type="button" data-toggle="add-device" aria-controls="add-device" aria-label="Close"
+            class="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-white text-2xl leading-none">&times;</button>
+    {{end}}
   </div>
-  <form method="post" action="/machines" class="grid sm:grid-cols-[1fr_2fr_auto] gap-3 items-end">
-    <input type="hidden" name="csrf" value="{{.Session.CSRF}}">
-    <div class="sm:col-span-3">{{template "icon_picker" "desktop"}}</div>
-    <div>
-      <label for="machine-name" class="label mb-1">Machine name</label>
-      <input id="machine-name" name="name" required placeholder="laptop"
-             class="w-full input">
-    </div>
-    <div>
-      <label for="public_key" class="label mb-1">Public key</label>
-      <input id="public_key" name="public_key" required placeholder="abc...="
-             class="w-full font-mono text-sm input">
-    </div>
-    <button class="btn-primary">Add</button>
-  </form>
 
-  <div class="mt-3 text-sm text-slate-500 dark:text-slate-400">
-    No WireGuard CLI handy?
-    <button type="button" data-action="genkey" class="link font-medium">Generate a keypair in your browser</button>
+  {{if .SelfEnroll}}
+  <div role="tablist" aria-label="Device type" class="px-6 mt-4 flex gap-1 border-b border-slate-100 dark:border-slate-800">
+    <button type="button" role="tab" id="tab-computer" aria-controls="panel-computer" aria-selected="true" class="tab">Computer</button>
+    <button type="button" role="tab" id="tab-mobile" aria-controls="panel-mobile" aria-selected="false" tabindex="-1" class="tab">Phone or tablet</button>
   </div>
-  <div id="keypair-out" role="status" tabindex="-1" class="hidden mt-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3">
-    <p class="text-amber-800 dark:text-amber-300 text-sm mb-2">⚠ Save this private key now — it is shown only here and is never sent to the server.</p>
-    <div class="flex items-center gap-2">
-      <span class="text-xs text-slate-500 dark:text-slate-400">Private key</span>
-      <button type="button" data-copy="#privkey-out" class="link text-xs">copy</button>
-    </div>
-    <code id="privkey-out" class="block font-mono text-sm break-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1 mt-1"></code>
-    <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">The public key is filled in above — name your machine and click Add.</p>
-  </div>
-</div>
+  {{end}}
 
-{{if .SelfEnroll}}
-<div class="card p-6 mb-8">
-  <h2 class="font-medium text-slate-900 dark:text-slate-100 mb-1">Add a mobile device (scan to set up)</h2>
-  <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-    Name your device and we'll generate the keys <strong>in your browser</strong> and show a QR to scan from the
-    WireGuard app. The private key never leaves this device. The tunnel activates once an administrator approves it.
-  </p>
-  <div class="flex flex-wrap items-end gap-3">
-    <div class="flex-1 min-w-[12rem]">
-      <label for="enroll-name" class="label mb-1">Device name</label>
-      <input id="enroll-name" placeholder="my-phone"
-             class="w-full input">
-    </div>
-    <button type="button" data-action="enroll" data-csrf="{{.Session.CSRF}}"
-            class="btn-primary">Generate &amp; show QR</button>
-  </div>
-  {{/* Outside a form, so the enroll script reads the choice from this container
-       (radios group by form owner, keeping it independent of the form above). */}}
-  <div id="enroll-icons" class="mt-3">{{template "icon_picker" "phone"}}</div>
-  <p id="enroll-msg" role="alert" class="text-sm text-red-600 mt-2 hidden"></p>
-  <div id="enroll-result" role="status" tabindex="-1" class="hidden mt-4 flex flex-wrap gap-4 items-start">
-    <div id="enroll-qr" class="inline-block p-3 bg-white rounded-lg border border-slate-200 dark:border-slate-800"></div>
-    <div class="flex-1 min-w-[16rem]">
-      <div class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-3 py-2 text-sm mb-2">
-        ⚠ Save this now — the private key is only here and is never sent to the server. The tunnel connects once an admin approves the device.
+  <div id="panel-computer"{{if .SelfEnroll}} role="tabpanel" aria-labelledby="tab-computer"{{end}} class="p-6 space-y-6">
+    <div>
+      <h3 class="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100 mb-2">
+        <span class="h-5 w-5 grid place-items-center rounded-full bg-slate-200 dark:bg-slate-700 text-xs" aria-hidden="true">1</span>
+        Create a key pair on the machine
+      </h3>
+      <div class="relative">
+        <pre id="keygen" class="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 pr-16 overflow-x-auto">wg genkey | tee privatekey | wg pubkey</pre>
+        <button type="button" data-copy="#keygen"
+                class="absolute top-2 right-2 text-xs bg-white/10 hover:bg-white/20 text-slate-200 rounded-sm px-2 py-1">copy</button>
       </div>
-      <pre id="enroll-conf" class="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 overflow-x-auto whitespace-pre"></pre>
-      <div class="flex gap-2 mt-2">
-        <button type="button" data-copy="#enroll-conf" class="text-sm btn-secondary px-3 py-1.5">Copy</button>
-        <button type="button" data-action="download-el" data-target="#enroll-conf" data-fname="wgroster" class="text-sm btn-primary px-3 py-1.5">Download .conf</button>
+      <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+        The command prints the <strong>public</strong> key; keep the <code class="font-mono">privatekey</code> file on the machine.
+        No WireGuard CLI handy?
+        <button type="button" data-action="genkey" class="link font-medium">Generate a key pair in this browser</button>
+      </p>
+      <div id="keypair-out" role="status" tabindex="-1" class="hidden mt-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3">
+        <p class="text-amber-800 dark:text-amber-300 text-sm mb-2">⚠ Save this private key now — it is shown only here and is never sent to the server.</p>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Private key</span>
+          <button type="button" data-copy="#privkey-out" class="link text-xs">copy</button>
+        </div>
+        <code id="privkey-out" class="block font-mono text-sm break-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm px-2 py-1 mt-1"></code>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">The public key is filled in below — name your machine and click Add.</p>
       </div>
     </div>
+
+    <div>
+      <h3 class="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100 mb-2">
+        <span class="h-5 w-5 grid place-items-center rounded-full bg-slate-200 dark:bg-slate-700 text-xs" aria-hidden="true">2</span>
+        Register it
+      </h3>
+      <form method="post" action="/machines" class="grid sm:grid-cols-[1fr_2fr_auto] gap-3 items-end">
+        <input type="hidden" name="csrf" value="{{.Session.CSRF}}">
+        <div class="sm:col-span-3">{{template "icon_picker" "desktop"}}</div>
+        <div>
+          <label for="machine-name" class="label mb-1">Machine name</label>
+          <input id="machine-name" name="name" required placeholder="laptop"
+                 class="w-full text-sm input">
+        </div>
+        <div>
+          <label for="public_key" class="label mb-1">Public key</label>
+          <input id="public_key" name="public_key" required placeholder="abc...="
+                 class="w-full font-mono text-sm input">
+        </div>
+        <button class="btn-primary">Add</button>
+      </form>
+    </div>
   </div>
-</div>
-{{end}}
+
+  {{if .SelfEnroll}}
+  <div id="panel-mobile" role="tabpanel" aria-labelledby="tab-mobile" hidden class="p-6">
+    <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+      Name the device: its keys are generated <strong>in this browser</strong>, and a QR code appears for the
+      WireGuard app to scan.
+    </p>
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="flex-1 min-w-[12rem]">
+        <label for="enroll-name" class="label mb-1">Device name</label>
+        <input id="enroll-name" placeholder="my-phone"
+               class="w-full input">
+      </div>
+      <button type="button" data-action="enroll" data-csrf="{{.Session.CSRF}}"
+              class="btn-primary">Generate &amp; show QR</button>
+    </div>
+    {{/* Outside a form, so the enroll script reads the choice from this container
+         (radios group by form owner, keeping it independent of the form above). */}}
+    <div id="enroll-icons" class="mt-3">{{template "icon_picker" "phone"}}</div>
+    <p id="enroll-msg" role="alert" class="text-sm text-red-600 dark:text-red-400 mt-2 hidden"></p>
+    <div id="enroll-result" role="status" tabindex="-1" class="hidden mt-4 flex flex-wrap gap-4 items-start">
+      <div id="enroll-qr" class="inline-block p-3 bg-white rounded-lg border border-slate-200 dark:border-slate-800"></div>
+      <div class="flex-1 min-w-[16rem]">
+        <div class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-3 py-2 text-sm mb-2">
+          ⚠ Save this now — the private key is only here and is never sent to the server. The tunnel connects once an admin approves the device.
+        </div>
+        <pre id="enroll-conf" class="bg-slate-900 text-slate-100 text-xs rounded-lg p-3 overflow-x-auto whitespace-pre"></pre>
+        <div class="flex gap-2 mt-2">
+          <button type="button" data-copy="#enroll-conf" class="text-sm btn-secondary px-3 py-1.5">Copy</button>
+          <button type="button" data-action="download-el" data-target="#enroll-conf" data-fname="wgroster" class="text-sm btn-primary px-3 py-1.5">Download .conf</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {{end}}
+</section>
 
 <script src="/static/nacl.min.js?v={{.AssetV}}" defer></script>
 {{if .SelfEnroll}}<script src="/static/qrcode-generator.js?v={{.AssetV}}" defer></script>{{end}}

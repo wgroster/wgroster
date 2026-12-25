@@ -2217,3 +2217,26 @@ func TestNavPendingBadge(t *testing.T) {
 		t.Error("non-admin sees the pending badge")
 	}
 }
+
+// TestDashboardAddPanel: the "Add a device" panel starts open for a user with
+// no machine and collapsed once they have one, and a pending machine tells
+// its owner what happens next.
+func TestDashboardAddPanel(t *testing.T) {
+	srv, h, cookies, _ := testServer(t)
+
+	body := do(t, h, "GET", "/", cookies, nil).Body.String()
+	if !strings.Contains(body, `aria-expanded="true"`) || strings.Contains(body, `class="card mb-8 hidden"`) {
+		t.Error("no machine yet: the add panel should start open")
+	}
+
+	if err := srv.store.CreateMachine(&store.Machine{OwnerUID: "admin", Name: "laptop", PublicKey: key(20)}); err != nil {
+		t.Fatal(err)
+	}
+	body = do(t, h, "GET", "/", cookies, nil).Body.String()
+	if !strings.Contains(body, `aria-expanded="false"`) || !strings.Contains(body, `class="card mb-8 hidden"`) {
+		t.Error("with a machine: the add panel should start collapsed")
+	}
+	if !strings.Contains(body, "An administrator will review it") {
+		t.Error("pending machine lacks the what-happens-next hint")
+	}
+}
