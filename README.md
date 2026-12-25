@@ -205,6 +205,15 @@ Copy `config.example.yaml` to `config.yaml` and adjust it. Key fields:
   hold the directory login, so both sign-in paths own the same machines; set
   `ldap.password_login: false` to keep LDAP for lookups only (photos, admin
   group, offboarding) so the password form cannot bypass the provider's MFA.
+  The first SSO sign-in of a login **binds it to the provider's subject**
+  (`sub`, never reassigned): another account presenting that login later is
+  refused and audited (`oidc.identity_refused`), so renaming oneself at the
+  provider cannot take over a colleague's machines or admin rights. A login
+  that never signed in through SSO is not bound yet, so the `username_claim`
+  must not be user-editable at the provider (default `preferred_username`;
+  Keycloak: keep "Edit username" off). When an account is recreated at the
+  provider, `wgroster -config config.yaml -oidc-unbind <login>` lets its next
+  sign-in bind afresh.
 - `audit_retention_days` — prune admin audit entries older than N days
   (0 = keep forever).
 - `orphan_grace_days`, `orphan_action` — directory offboarding check

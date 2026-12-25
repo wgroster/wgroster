@@ -35,6 +35,7 @@ func main() {
 	hashPassword := flag.Bool("hash-password", false, "read a password from stdin and print its bcrypt hash, then exit")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	backupPath := flag.String("backup", "", "write a consistent copy of the database to this new file, then exit (safe while the portal is running)")
+	oidcUnbind := flag.String("oidc-unbind", "", "forget the single sign-on identity bound to this login, so its next SSO sign-in binds afresh, then exit")
 	flag.Parse()
 
 	if *showVersion {
@@ -54,6 +55,10 @@ func main() {
 
 	if *backupPath != "" {
 		backupDatabase(cfg.Database, *backupPath)
+		return
+	}
+	if *oidcUnbind != "" {
+		unbindOIDC(cfg.Database, *oidcUnbind)
 		return
 	}
 
@@ -164,6 +169,29 @@ func backupDatabase(dbPath, dest string) {
 		log.Fatalf("%v", err)
 	}
 	log.Printf("database backed up to %s", dest)
+}
+
+// unbindOIDC forgets the single sign-on identity bound to login: the way out
+// when a user's account was recreated at the provider (new subject) and the
+// portal refuses their sign-in.
+func unbindOIDC(dbPath, login string) {
+	st, err := store.Open(dbPath)
+	if err != nil {
+		log.Fatalf("store: %v", err)
+	}
+	defer st.Close()
+	found, err := st.UnbindOIDCIdentity(ldap.FoldLogin(login))
+	if err != nil {
+		log.Fatalf("%v", err)
+	}
+	if !found {
+		log.Printf("no single sign-on identity is bound to %q", login)
+		return
+	}
+	if err := st.AddAudit("system", "oidc.identity_unbound", login); err != nil {
+		log.Printf("audit: %v", err)
+	}
+	log.Printf("single sign-on identity of %q forgotten; its next sign-in binds afresh", login)
 }
 
 // hashPasswordFromStdin reads a single line from stdin and prints its bcrypt

@@ -33,6 +33,10 @@ type Identity struct {
 	UID    string
 	Name   string
 	Groups []string
+	// Issuer and Subject identify the account at the provider for good: the
+	// subject is never reassigned, unlike the claim UID is read from.
+	Issuer  string
+	Subject string
 	// Admin is true when an admin group matched. AdminFromClaims tells whether
 	// the claims decided at all (admin_groups set).
 	Admin           bool
@@ -120,7 +124,15 @@ func (c *Client) Exchange(ctx context.Context, code, nonce, pkceVerifier string)
 	if err := idt.Claims(&claims); err != nil {
 		return nil, fmt.Errorf("oidc: decode claims: %w", err)
 	}
-	return c.identity(claims)
+	id, err := c.identity(claims)
+	if err != nil {
+		return nil, err
+	}
+	if idt.Subject == "" {
+		return nil, fmt.Errorf("%w: id_token has no subject", ErrDenied)
+	}
+	id.Issuer, id.Subject = idt.Issuer, idt.Subject
+	return id, nil
 }
 
 // identity maps verified claims to an Identity, enforcing allowed_groups.

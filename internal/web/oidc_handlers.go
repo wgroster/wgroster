@@ -10,11 +10,14 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/wgroster/wgroster/internal/auth"
+	"github.com/wgroster/wgroster/internal/ldap"
 	"github.com/wgroster/wgroster/internal/oidc"
+	"github.com/wgroster/wgroster/internal/store"
 )
 
 const (
@@ -130,7 +133,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fail := func(msg string) {
-		http.Redirect(w, r, "/login?err="+strings.ReplaceAll(msg, " ", "+"), http.StatusSeeOther)
+		http.Redirect(w, r, "/login?err="+url.QueryEscape(msg), http.StatusSeeOther)
 	}
 	flow, ok := s.readOIDCFlow(w, r)
 	q := r.URL.Query()
@@ -162,6 +165,25 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.LocalAdmin.Enabled() && id.UID == s.cfg.LocalAdmin.Username {
 		log.Printf("oidc: refused %q, the local admin username", id.UID)
 		fail("You are not allowed to sign in")
+		return
+	}
+	// The login comes from a claim (preferred_username by default) that some
+	// providers let users edit: on its own it would let anyone sign in as
+	// anyone, administrators included. The first sign-in of a login binds it
+	// to the provider's subject, which is never reassigned; a mismatch later is
+	// refused until an administrator runs `wgroster -oidc-unbind <login>`.
+	switch err := s.store.BindOIDCIdentity(ldap.FoldLogin(id.UID), id.Issuer, id.Subject, time.Now()); {
+	case err == nil:
+	case errors.Is(err, store.ErrOIDCLoginBound), errors.Is(err, store.ErrOIDCSubjectBound):
+		log.Printf("oidc: refused %q (subject %q): %v", id.UID, id.Subject, err)
+		if aerr := s.store.AddAudit("system", "oidc.identity_refused", id.UID); aerr != nil {
+			log.Printf("audit oidc.identity_refused %q: %v", id.UID, aerr)
+		}
+		fail("This account does not match the one this login was first used with — ask an administrator")
+		return
+	default:
+		log.Printf("oidc: bind identity %q: %v", id.UID, err)
+		fail("Authentication error")
 		return
 	}
 

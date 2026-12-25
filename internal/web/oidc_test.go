@@ -336,3 +336,52 @@ func TestLDAPPasswordLoginDisabled(t *testing.T) {
 		t.Errorf("local admin login failed: %d %q", w.Code, w.Header().Get("Location"))
 	}
 }
+
+// TestOIDCIdentityBinding: a login is bound to the provider subject of its
+// first SSO sign-in. Another account presenting the same login later — in any
+// case, since logins compare folded — is refused and audited, as is the bound
+// account under a new login, until an administrator unbinds the login.
+func TestOIDCIdentityBinding(t *testing.T) {
+	srv, h, idp := oidcServer(t, nil)
+	signIn := func(login, sub string) *httptest.ResponseRecorder {
+		t.Helper()
+		idp.claims = map[string]any{"preferred_username": login, "sub": sub, "groups": []string{"vpn-admins"}}
+		return oidcLogin(t, h, idp, nil)
+	}
+	refused := func(w *httptest.ResponseRecorder) bool {
+		_, _, _, ok := sessionOf(t, srv, w)
+		return !ok && strings.HasPrefix(w.Header().Get("Location"), "/login?err=")
+	}
+
+	if w := signIn("alice", "sub-alice"); refused(w) {
+		t.Fatal("first sign-in of alice refused")
+	}
+	if w := signIn("alice", "sub-alice"); refused(w) {
+		t.Fatal("second sign-in of alice with her own subject refused")
+	}
+	// Mallory edits her username at the provider to take Alice's account.
+	for _, login := range []string{"alice", "Alice", " ALICE "} {
+		if w := signIn(login, "sub-mallory"); !refused(w) {
+			t.Errorf("another subject signed in as %q", login)
+		}
+	}
+	// Alice's own account renamed at the provider does not become a new login.
+	if w := signIn("alice2", "sub-alice"); !refused(w) {
+		t.Error("the bound subject signed in under another login")
+	}
+	entries, err := srv.store.FindAudit(store.AuditFilter{Action: "oidc.identity_refused"}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 4 {
+		t.Errorf("%d oidc.identity_refused audit entries, want 4", len(entries))
+	}
+
+	// An account recreated at the provider: the administrator unbinds the login.
+	if found, err := srv.store.UnbindOIDCIdentity("alice"); err != nil || !found {
+		t.Fatalf("unbind: found=%v err=%v", found, err)
+	}
+	if w := signIn("alice", "sub-alice-new"); refused(w) {
+		t.Error("sign-in refused after the login was unbound")
+	}
+}

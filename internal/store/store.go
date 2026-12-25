@@ -132,6 +132,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
   target TEXT NOT NULL DEFAULT ''
 );
 
+-- Single sign-on identities. The first OpenID Connect sign-in of a login binds
+-- it to the provider's (issuer, subject) pair, which the provider never reuses;
+-- a later sign-in of that login with another subject, or of that subject under
+-- another login, is refused. Without this the login comes from a claim such as
+-- preferred_username, which some providers let users change at will. login is
+-- folded the way logins compare (see ldap.FoldLogin).
+CREATE TABLE IF NOT EXISTS oidc_identity (
+  login    TEXT PRIMARY KEY,
+  issuer   TEXT NOT NULL,
+  subject  TEXT NOT NULL,
+  bound_at INTEGER NOT NULL,
+  UNIQUE (issuer, subject)
+);
+
 -- Cached directory profile (display name + photo) per user uid, populated from
 -- LDAP at login and, when a service account is configured, lazily refreshed for
 -- other users shown on the admin machines list.

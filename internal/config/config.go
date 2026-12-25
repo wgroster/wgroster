@@ -218,7 +218,9 @@ type OIDC struct {
 	// UsernameClaim is the ID token claim used as the user's login, the key
 	// machines are owned by (default "preferred_username"). When LDAP is also
 	// configured it must hold the same value as the directory login, or one
-	// person becomes two owners.
+	// person becomes two owners. It must not be editable by users at the
+	// provider: the first SSO sign-in of a login binds it to the provider's
+	// subject, but until then whoever presents the login gets it.
 	UsernameClaim string `yaml:"username_claim"`
 	// NameClaim holds the display name (default "name").
 	NameClaim string `yaml:"name_claim"`
@@ -478,6 +480,15 @@ func (c *Config) loadOIDC() error {
 	}
 	if o.UsernameClaim == "" {
 		o.UsernameClaim = "preferred_username"
+	}
+	switch o.UsernameClaim {
+	case "preferred_username", "email", "name", "nickname":
+		// wgroster binds each login to the provider's subject at its first SSO
+		// sign-in, which stops a later rename from taking an account over. A
+		// login that never signed in through SSO has no binding yet, though: if
+		// users can edit this claim, one of them can claim it first.
+		fmt.Fprintf(os.Stderr, "WARN: oidc.username_claim is %q, a claim some providers let users edit. "+
+			"Make sure yours does not (Keycloak: \"Edit username\" off), or use a claim only the provider sets.\n", o.UsernameClaim)
 	}
 	if o.NameClaim == "" {
 		o.NameClaim = "name"
