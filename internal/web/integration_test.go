@@ -2181,3 +2181,34 @@ func TestAlertsWebhookPendingMachine(t *testing.T) {
 	}
 	quiet()
 }
+
+// TestNavPendingBadge: admins see how many machines await approval next to
+// the Machines nav link, on every page; regular users never see the badge.
+func TestNavPendingBadge(t *testing.T) {
+	srv, h, cookies, _ := testServer(t)
+	const badge = "awaiting approval)"
+
+	if body := do(t, h, "GET", "/", cookies, nil).Body.String(); strings.Contains(body, badge) {
+		t.Error("badge shown with no pending machine")
+	}
+
+	for i, uid := range []string{"alice", "bob"} {
+		if err := srv.store.CreateMachine(&store.Machine{OwnerUID: uid, Name: "laptop", PublicKey: key(byte(10 + i))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{"/", "/admin/endpoints"} {
+		body := do(t, h, "GET", path, cookies, nil).Body.String()
+		if !strings.Contains(body, "(2 awaiting approval)") {
+			t.Errorf("GET %s: admin nav lacks the pending count of 2", path)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	if _, err := srv.sess.Issue(rec, "bob", "", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if body := do(t, h, "GET", "/", rec.Result().Cookies(), nil).Body.String(); strings.Contains(body, badge) {
+		t.Error("non-admin sees the pending badge")
+	}
+}

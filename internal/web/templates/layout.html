@@ -22,7 +22,7 @@
       <nav class="flex items-center gap-1 text-sm -mx-1 overflow-x-auto">
         <a href="/" class="rounded-md px-2.5 py-1 whitespace-nowrap {{if eq .Active "dashboard"}}bg-white/10 text-white font-medium{{else}}text-slate-300 hover:text-white hover:bg-white/5{{end}}">My machines</a>
         {{if .Session.Admin}}
-        <a href="/admin/machines" class="rounded-md px-2.5 py-1 whitespace-nowrap {{if eq .Active "machines"}}bg-white/10 text-white font-medium{{else}}text-slate-300 hover:text-white hover:bg-white/5{{end}}">Machines</a>
+        <a href="/admin/machines" class="rounded-md px-2.5 py-1 whitespace-nowrap {{if eq .Active "machines"}}bg-white/10 text-white font-medium{{else}}text-slate-300 hover:text-white hover:bg-white/5{{end}}">Machines{{if .PendingN}}<span aria-hidden="true" title="{{.PendingN}} machine{{if gt .PendingN 1}}s{{end}} awaiting approval" class="ml-1.5 inline-grid place-items-center min-w-5 h-5 px-1.5 rounded-full bg-amber-400 text-slate-900 text-xs font-semibold leading-none">{{.PendingN}}</span><span class="sr-only"> ({{.PendingN}} awaiting approval)</span>{{end}}</a>
         <a href="/admin/endpoints" class="rounded-md px-2.5 py-1 whitespace-nowrap {{if eq .Active "endpoints"}}bg-white/10 text-white font-medium{{else}}text-slate-300 hover:text-white hover:bg-white/5{{end}}">Endpoints</a>
         <a href="/admin/status" class="rounded-md px-2.5 py-1 whitespace-nowrap {{if eq .Active "status"}}bg-white/10 text-white font-medium{{else}}text-slate-300 hover:text-white hover:bg-white/5{{end}}">Status</a>
         <a href="/admin/audit" class="rounded-md px-2.5 py-1 whitespace-nowrap {{if eq .Active "audit"}}bg-white/10 text-white font-medium{{else}}text-slate-300 hover:text-white hover:bg-white/5{{end}}">Audit</a>

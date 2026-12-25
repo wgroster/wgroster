@@ -191,3 +191,21 @@ func TestLastSeenFollowsReports(t *testing.T) {
 		t.Errorf("last seen = %v once the hub dropped the peer, want it kept at %v", got.LastSeen, handshake)
 	}
 }
+
+// CountPending counts every owner's pending machines and nothing else: it
+// drives the admin nav badge, so an approved machine must drop out of it.
+func TestCountPending(t *testing.T) {
+	s := newTestStore(t)
+	if n, err := s.CountPending(); err != nil || n != 0 {
+		t.Fatalf("empty store: CountPending = %d, %v; want 0", n, err)
+	}
+	machineFor(t, s, "alice", "laptop", "k-alice-1")
+	machineFor(t, s, "bob", "laptop", "k-bob-1")
+	approved := machineFor(t, s, "bob", "phone", "k-bob-2")
+	if err := s.ApproveMachine(approved.ID, "10.0.0.5", nil, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.CountPending(); err != nil || n != 2 {
+		t.Errorf("CountPending = %d, %v; want 2", n, err)
+	}
+}

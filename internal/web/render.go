@@ -242,6 +242,7 @@ type pageData struct {
 	AssetV     string // asset version for cache-busting /static URLs
 	SelfEnroll bool   // whether self-enrollment is enabled
 	HasPhoto   bool   // the logged-in user has a cached avatar (/avatar/{uid})
+	PendingN   int    // machines awaiting approval; computed for admins only (nav badge)
 	Version    string // release version shown in the footer (empty for dev builds)
 	Data       any
 }
@@ -254,9 +255,16 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title, act
 	}
 	sess := sessionFrom(r)
 	hasPhoto := false
+	pendingN := 0
 	if sess != nil {
 		if _, hp, _, _, err := s.store.UserProfileMeta(sess.UID); err == nil {
 			hasPhoto = hp
+		}
+		// A failed count only hides the nav badge; it must not fail the page.
+		if sess.Admin {
+			if n, err := s.store.CountPending(); err == nil {
+				pendingN = n
+			}
 		}
 	}
 	// Show the version in the footer only for a real release build.
@@ -273,6 +281,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title, act
 		AssetV:     s.assetVersion,
 		SelfEnroll: s.cfg.SelfEnroll,
 		HasPhoto:   hasPhoto,
+		PendingN:   pendingN,
 		Version:    version,
 		Data:       data,
 	}

@@ -127,6 +127,13 @@ func (s *Store) SetMachineAddress(id int64, address string) error {
 	return err
 }
 
+// CountPending returns how many machines await an administrator's approval.
+func (s *Store) CountPending() (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM machine WHERE status=?`, StatusPending).Scan(&n)
+	return n, err
+}
+
 // CountPendingByOwner returns how many pending machines a user has.
 func (s *Store) CountPendingByOwner(uid string) (int, error) {
 	var n int
