@@ -208,6 +208,10 @@ Copy `config.example.yaml` to `config.yaml` and adjust it. Key fields:
   hold the directory login, so both sign-in paths own the same machines; set
   `ldap.password_login: false` to keep LDAP for lookups only (photos, admin
   group, offboarding) so the password form cannot bypass the provider's MFA.
+  With SSO configured, the login page leads with the SSO button and folds the
+  password form (LDAP or local admin) behind a *Sign in with login and
+  password* link; `/login?local=1` opens it directly — worth a bookmark for
+  when the provider is down.
   The first SSO sign-in of a login **binds it to the provider's subject**
   (`sub`, never reassigned): another account presenting that login later is
   refused and audited (`oidc.identity_refused`), so renaming oneself at the

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 // Flash messages travel in the redirect URL (?ok=… or ?err=…) and every page
@@ -49,7 +50,11 @@ func redirectMsg(w http.ResponseWriter, r *http.Request, path, kind, msg string)
 	if key, ok := r.Context().Value(flashKeyCtx{}).([]byte); ok {
 		q.Set("sig", signFlash(key, kind, msg))
 	}
-	http.Redirect(w, r, path+"?"+q.Encode(), http.StatusSeeOther)
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	http.Redirect(w, r, path+sep+q.Encode(), http.StatusSeeOther)
 }
 
 // flashFrom returns the success and error messages of the request URL, each

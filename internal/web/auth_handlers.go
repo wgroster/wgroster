@@ -16,20 +16,28 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, "login", "Sign in", "", s.loginOptions())
+	s.render(w, r, "login", "Sign in", "", s.loginOptions(r))
 }
 
 // loginOptions says which sign-in methods the login page offers.
 type loginOptions struct {
-	Password  bool   // LDAP or local admin: show the password form
+	Password  bool   // LDAP or local admin: a password form exists
 	OIDCLabel string // non-empty: show the SSO button with this label
+	// ShowPassword unfolds the password form. With SSO on offer it is the way
+	// in and the form stays folded behind a link, until /login?local=1 — a URL
+	// to bookmark for when the identity provider is down.
+	ShowPassword bool
 }
 
-func (s *Server) loginOptions() loginOptions {
+// loginLocalPath is the login page with the password form unfolded.
+const loginLocalPath = "/login?local=1"
+
+func (s *Server) loginOptions(r *http.Request) loginOptions {
 	o := loginOptions{Password: s.cfg.LDAP.PasswordLoginEnabled() || s.cfg.LocalAdmin.Enabled()}
 	if s.oidc != nil {
 		o.OIDCLabel = s.oidc.ButtonLabel()
 	}
+	o.ShowPassword = o.Password && (o.OIDCLabel == "" || r.URL.Query().Get("local") == "1")
 	return o
 }
 
@@ -45,13 +53,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// sits outside it.
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	if !s.loginLimiter.allow(s.clientIP(r)) {
-		redirectMsg(w, r, "/login", "err", "Too many attempts, try again later")
+		redirectMsg(w, r, loginLocalPath, "err", "Too many attempts, try again later")
 		return
 	}
 	uid := strings.TrimSpace(r.FormValue("uid"))
 	password := r.FormValue("password")
 	if uid == "" || password == "" {
-		redirectMsg(w, r, "/login", "err", "Missing credentials")
+		redirectMsg(w, r, loginLocalPath, "err", "Missing credentials")
 		return
 	}
 	// Also rate-limit per username so distributing attempts across many source
@@ -59,14 +67,14 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// the directory compares logins: otherwise "Alice", " alice" or "alice  "
 	// would each get a fresh bucket while binding as the same account.
 	if !s.userLimiter.allow(ldap.FoldLogin(uid)) {
-		redirectMsg(w, r, "/login", "err", "Too many attempts, try again later")
+		redirectMsg(w, r, loginLocalPath, "err", "Too many attempts, try again later")
 		return
 	}
 
 	// The local admin account is checked before LDAP.
 	if matched, ok := s.localAdminLogin(uid, password); matched {
 		if !ok {
-			redirectMsg(w, r, "/login", "err", "Invalid credentials")
+			redirectMsg(w, r, loginLocalPath, "err", "Invalid credentials")
 			return
 		}
 		if _, err := s.sess.Issue(w, uid, "", true, true); err != nil {
@@ -80,7 +88,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// With LDAP password login off, the form only serves the local admin: no
 	// bind is attempted, so it cannot be used to sidestep the OIDC provider.
 	if !s.cfg.LDAP.PasswordLoginEnabled() {
-		redirectMsg(w, r, "/login", "err", "Invalid credentials")
+		redirectMsg(w, r, loginLocalPath, "err", "Invalid credentials")
 		return
 	}
 
@@ -88,10 +96,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	uid, name, photo, admin, err := s.auth.Authenticate(uid, password)
 	if err != nil {
 		if errors.Is(err, ldap.ErrInvalidCredentials) {
-			redirectMsg(w, r, "/login", "err", "Invalid credentials")
+			redirectMsg(w, r, loginLocalPath, "err", "Invalid credentials")
 			return
 		}
-		redirectMsg(w, r, "/login", "err", "Authentication error")
+		redirectMsg(w, r, loginLocalPath, "err", "Authentication error")
 		return
 	}
 

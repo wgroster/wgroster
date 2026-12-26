@@ -9,25 +9,34 @@
     {{with .Data.OIDCLabel}}
     <a href="/login/oidc" class="block w-full text-center btn-primary">{{.}}</a>
     {{end}}
-    {{if and .Data.OIDCLabel .Data.Password}}
-    <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-      <span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>or<span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>
-    </div>
-    {{end}}
     {{if .Data.Password}}
-    <form method="post" action="/login" class="space-y-4">
-      <div>
-        <label for="login-uid" class="label mb-1">Username</label>
-        <input id="login-uid" name="uid" {{if not .Data.OIDCLabel}}autofocus {{end}}autocomplete="username" required
-               class="w-full input">
+      {{if not .Data.ShowPassword}}
+      {{/* SSO is the way in: the password form waits behind this link, as on
+           LDAPwarden. A plain link, so it works without JavaScript and the
+           unfolded page can be bookmarked for when the provider is down. */}}
+      <p class="text-center">
+        <a href="/login?local=1" class="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline underline-offset-4">Sign in with login and password</a>
+      </p>
+      {{else}}
+      {{if .Data.OIDCLabel}}
+      <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400" role="separator">
+        <span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>or with login and password<span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>
       </div>
-      <div>
-        <label for="login-password" class="label mb-1">Password</label>
-        <input id="login-password" name="password" type="password" autocomplete="current-password" required
-               class="w-full input">
-      </div>
-      <button class="w-full font-medium {{if .Data.OIDCLabel}}btn-secondary{{else}}btn-primary{{end}}">Sign in</button>
-    </form>
+      {{end}}
+      <form method="post" action="/login" class="space-y-4">
+        <div>
+          <label for="login-uid" class="label mb-1">Username</label>
+          <input id="login-uid" name="uid" autofocus autocomplete="username" required
+                 class="w-full input">
+        </div>
+        <div>
+          <label for="login-password" class="label mb-1">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required
+                 class="w-full input">
+        </div>
+        <button class="w-full font-medium {{if .Data.OIDCLabel}}btn-secondary{{else}}btn-primary{{end}}">Sign in</button>
+      </form>
+      {{end}}
     {{end}}
   </div>
 </div>

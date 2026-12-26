@@ -295,10 +295,34 @@ func TestOIDCLoginPage(t *testing.T) {
 		t.Fatal("password form shown without LDAP or local admin")
 	}
 
+	if strings.Contains(body, `href="/login?local=1"`) {
+		t.Fatal("link to a password form that does not exist")
+	}
+
+	// With a password method too, SSO is the way in: the form waits behind a
+	// link, and unfolds at /login?local=1 (a bookmarkable way in).
 	_, h, _ = oidcServer(t, func(c *config.Config) { c.LocalAdmin = config.LocalAdmin{Username: "root", Password: "pw"} })
 	body = do(t, h, "GET", "/login", nil, nil).Body.String()
-	if !strings.Contains(body, `href="/login/oidc"`) || !strings.Contains(body, `name="password"`) {
-		t.Fatal("want both the SSO button and the password form")
+	if !strings.Contains(body, `href="/login/oidc"`) || !strings.Contains(body, `href="/login?local=1"`) {
+		t.Fatal("want the SSO button and the link to the password form")
+	}
+	if strings.Contains(body, `name="password"`) {
+		t.Fatal("password form unfolded although SSO is configured")
+	}
+	body = do(t, h, "GET", "/login?local=1", nil, nil).Body.String()
+	if !strings.Contains(body, `href="/login/oidc"`) || !strings.Contains(body, `name="password"`) || strings.Contains(body, `href="/login?local=1"`) {
+		t.Fatal("/login?local=1: want the SSO button and the unfolded form, without the link")
+	}
+
+	// A failed password sign-in comes back to the unfolded form, its error shown.
+	w := do(t, h, "POST", "/login", nil, url.Values{"uid": {"root"}, "password": {"wrong"}})
+	loc := w.Header().Get("Location")
+	if !strings.HasPrefix(loc, "/login?local=1&err=") {
+		t.Fatalf("failed sign-in redirected to %q, want the unfolded form", loc)
+	}
+	body = do(t, h, "GET", loc, nil, nil).Body.String()
+	if !strings.Contains(body, `name="password"`) || !strings.Contains(body, "Invalid credentials") {
+		t.Error("after a failed sign-in: want the unfolded form and the error")
 	}
 }
 
@@ -331,11 +355,11 @@ func TestLDAPPasswordLoginDisabled(t *testing.T) {
 		ldapLookupsOnly(c)
 		c.LocalAdmin = config.LocalAdmin{Username: "root", Password: "pw"}
 	})
-	if !strings.Contains(do(t, h, "GET", "/login", nil, nil).Body.String(), `name="password"`) {
+	if !strings.Contains(do(t, h, "GET", "/login?local=1", nil, nil).Body.String(), `name="password"`) {
 		t.Error("password form missing for the local admin")
 	}
 	w := do(t, h, "POST", "/login", nil, url.Values{"uid": {"alice"}, "password": {"s3cret"}})
-	if loc := w.Header().Get("Location"); !strings.HasPrefix(loc, "/login?err=Invalid+credentials&sig=") {
+	if loc := w.Header().Get("Location"); !strings.HasPrefix(loc, "/login?local=1&err=Invalid+credentials&sig=") {
 		t.Errorf("directory user: redirected to %q, want invalid credentials", loc)
 	}
 	w = do(t, h, "POST", "/login", nil, url.Values{"uid": {"root"}, "password": {"pw"}})
