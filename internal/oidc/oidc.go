@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -37,6 +38,9 @@ type Identity struct {
 	// subject is never reassigned, unlike the claim UID is read from.
 	Issuer  string
 	Subject string
+	// Picture is the avatar URL of the standard "picture" claim, when the
+	// provider sends one. The caller decides whether to download it.
+	Picture string
 	// Admin is true when an admin group matched. AdminFromClaims tells whether
 	// the claims decided at all (admin_groups set).
 	Admin           bool
@@ -147,7 +151,16 @@ func (c *Client) identity(claims map[string]any) (*Identity, error) {
 	if strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		name = ""
 	}
+	if _, present := claims[c.cfg.GroupsClaim]; !present && (len(c.cfg.AllowedGroups) > 0 || len(c.cfg.AdminGroups) > 0) {
+		// Without this, a provider that sends groups only on request (a
+		// "groups" scope) refuses everyone with nothing in the log to say why.
+		log.Printf("oidc: the id_token of %q has no %q claim, so allowed_groups/admin_groups cannot match; "+
+			"does the provider need a groups scope in oidc.scopes?", uid, c.cfg.GroupsClaim)
+	}
 	id := &Identity{UID: uid, Name: name, Groups: stringList(claims[c.cfg.GroupsClaim])}
+	if pic, _ := claims["picture"].(string); strings.HasPrefix(pic, "https://") || strings.HasPrefix(pic, "http://") {
+		id.Picture = pic
+	}
 	if len(c.cfg.AllowedGroups) > 0 && !intersects(id.Groups, c.cfg.AllowedGroups) {
 		return nil, fmt.Errorf("%w: %q is not in allowed_groups", ErrDenied, uid)
 	}

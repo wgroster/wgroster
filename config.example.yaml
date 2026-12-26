@@ -88,6 +88,9 @@ alert_webhook_url: ""
 #   admin_groups: ["vpn-admins"]
 #   # When set, only members of these groups may sign in through SSO.
 #   allowed_groups: []
+#   # Avatars: without a directory photo, the "picture" claim of the token is
+#   # downloaded — from the issuer's own host, or from the hosts listed here.
+#   picture_hosts: []        # e.g. ["lh3.googleusercontent.com"] for Google
 #   button_label: "Sign in with SSO"
 
 # Self-enrollment (mobile "scan-once"): a logged-in user names a device, the

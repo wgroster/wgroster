@@ -196,14 +196,17 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	name, photo, cache := id.Name, []byte(nil), true
+	// The avatar: the directory's photo when it has one, else the picture the
+	// provider names in the token. A source that cannot be read this time
+	// leaves the cached photo as it is, rather than erase a good one.
+	name := id.Name
+	var photo []byte
+	fromSSO, known := false, true
 	if s.auth.ProfileLookupEnabled() {
-		// The directory has the photo the token cannot carry. Skip caching on a
-		// lookup failure rather than overwrite a good cached photo with none.
 		dn, dp, err := s.auth.LookupProfile(id.UID)
 		if err != nil {
 			log.Printf("oidc: profile lookup for %q: %v", id.UID, err)
-			cache = false
+			known = false
 		} else {
 			photo = dp
 			if name == "" {
@@ -211,7 +214,20 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if cache {
+	if photo == nil && id.Picture != "" {
+		if p, err := s.fetchPicture(ctx, id.Picture); err != nil {
+			log.Printf("oidc: picture of %q: %v", id.UID, err)
+			known = false
+		} else {
+			photo, fromSSO, known = p, true, true
+		}
+	}
+	switch {
+	case !known:
+		s.saveProfile(id.UID, name, s.store.UpsertProfileName(id.UID, name))
+	case fromSSO:
+		s.saveProfile(id.UID, name, s.store.UpsertSSOProfile(id.UID, name, photo, imageType(photo)))
+	default:
 		s.cacheProfile(id.UID, name, photo)
 	}
 

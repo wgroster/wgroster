@@ -91,6 +91,9 @@ concentrator).
   `jpegPhoto` when present — shown in the navbar and on the admin machines list;
   names and photos of users who never logged in are resolved too, via the
   `search_bind_dn` service account or anonymously when the directory allows it).
+  Without a directory photo, an SSO user's avatar comes from the `picture`
+  claim, downloaded at sign-in from the issuer's host or `oidc.picture_hosts`
+  only (an image of 1 MiB at most, no redirect followed).
 - Optional **OpenID Connect** single sign-on (Keycloak, Authentik, Entra ID,
   Google…) next to the password form: code flow with PKCE, admin from a groups
   claim or from the LDAP admin group, optional `allowed_groups` gate.

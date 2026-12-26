@@ -31,7 +31,13 @@ func imageType(photo []byte) string {
 // cacheProfile stores a user's directory name and photo, and keeps the cached
 // owner name on their machines in sync. Best-effort: failures are logged.
 func (s *Server) cacheProfile(uid, name string, photo []byte) {
-	if err := s.store.UpsertUserProfile(uid, name, photo, imageType(photo)); err != nil {
+	s.saveProfile(uid, name, s.store.UpsertUserProfile(uid, name, photo, imageType(photo)))
+}
+
+// saveProfile completes a profile write: it logs the write's error, and keeps
+// the cached owner name on the user's machines in sync.
+func (s *Server) saveProfile(uid, name string, err error) {
+	if err != nil {
 		log.Printf("cache profile for %q: %v", uid, err)
 	}
 	if name != "" {
@@ -90,7 +96,9 @@ func (s *Server) refreshProfilesAsync(uids []string, cached map[string]store.Pro
 			if err != nil {
 				log.Printf("ldap profile lookup for %q: %v", uid, err)
 			} else {
-				s.cacheProfile(uid, name, photo)
+				// A photo from the user's SSO sign-in survives a directory
+				// entry that has none.
+				s.saveProfile(uid, name, s.store.RefreshDirectoryProfile(uid, name, photo, imageType(photo)))
 			}
 			s.profileMu.Lock()
 			delete(s.profileInflight, uid)

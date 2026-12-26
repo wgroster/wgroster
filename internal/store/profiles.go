@@ -14,18 +14,63 @@ type UserProfile struct {
 	FetchedAt   time.Time
 }
 
+// Where a cached photo came from (user_profile.photo_source).
+const (
+	PhotoFromDirectory = "ldap" // the directory's photo attribute
+	PhotoFromSSO       = "oidc" // the picture claim of an OpenID Connect sign-in
+)
+
 // UpsertUserProfile stores (or refreshes) a user's directory profile. A nil
 // photo clears any previously cached one; photoType is the image MIME type.
 func (s *Store) UpsertUserProfile(uid, displayName string, photo []byte, photoType string) error {
+	return s.upsertProfile(uid, displayName, photo, photoType, PhotoFromDirectory)
+}
+
+// UpsertSSOProfile is UpsertUserProfile for a profile whose photo comes from
+// the picture claim of a single sign-on.
+func (s *Store) UpsertSSOProfile(uid, displayName string, photo []byte, photoType string) error {
+	return s.upsertProfile(uid, displayName, photo, photoType, PhotoFromSSO)
+}
+
+func (s *Store) upsertProfile(uid, displayName string, photo []byte, photoType, source string) error {
 	_, err := s.db.Exec(`
-		INSERT INTO user_profile (uid, display_name, photo, photo_type, fetched_at)
-		VALUES (?, ?, ?, ?, ?)
+		INSERT INTO user_profile (uid, display_name, photo, photo_type, photo_source, fetched_at)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(uid) DO UPDATE SET
 		  display_name = excluded.display_name,
 		  photo        = excluded.photo,
 		  photo_type   = excluded.photo_type,
+		  photo_source = excluded.photo_source,
+		  fetched_at   = excluded.fetched_at`,
+		uid, displayName, photo, photoType, source, time.Now().Unix())
+	return err
+}
+
+// RefreshDirectoryProfile is the background refresh of a profile from the
+// directory. It is UpsertUserProfile, except that a directory entry without a
+// photo leaves a photo that came from single sign-on in place: the user's
+// next sign-in, not the directory, says whether that one still holds.
+func (s *Store) RefreshDirectoryProfile(uid, displayName string, photo []byte, photoType string) error {
+	_, err := s.db.Exec(`
+		INSERT INTO user_profile (uid, display_name, photo, photo_type, photo_source, fetched_at)
+		VALUES (?1, ?2, ?3, ?4, 'ldap', ?5)
+		ON CONFLICT(uid) DO UPDATE SET
+		  display_name = excluded.display_name,
+		  photo        = CASE WHEN ?3 IS NULL AND photo_source = 'oidc' THEN photo        ELSE excluded.photo END,
+		  photo_type   = CASE WHEN ?3 IS NULL AND photo_source = 'oidc' THEN photo_type   ELSE excluded.photo_type END,
+		  photo_source = CASE WHEN ?3 IS NULL AND photo_source = 'oidc' THEN photo_source ELSE 'ldap' END,
 		  fetched_at   = excluded.fetched_at`,
 		uid, displayName, photo, photoType, time.Now().Unix())
+	return err
+}
+
+// UpsertProfileName stores a user's display name and leaves the cached photo,
+// if any, as it is — for when the photo could not be read this time.
+func (s *Store) UpsertProfileName(uid, displayName string) error {
+	_, err := s.db.Exec(`
+		INSERT INTO user_profile (uid, display_name, fetched_at) VALUES (?, ?, ?)
+		ON CONFLICT(uid) DO UPDATE SET display_name = excluded.display_name, fetched_at = excluded.fetched_at`,
+		uid, displayName, time.Now().Unix())
 	return err
 }
 

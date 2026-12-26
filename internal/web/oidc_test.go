@@ -1,12 +1,15 @@
 package web
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -61,6 +64,10 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 		}}})
 	})
 	mux.HandleFunc("POST /token", p.token)
+	// Avatars for the picture claim: an image, something else, a redirect.
+	mux.HandleFunc("GET /avatar.png", func(w http.ResponseWriter, r *http.Request) { w.Write(testPNG(t)) })
+	mux.HandleFunc("GET /page", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("<html>not an image</html>")) })
+	mux.HandleFunc("GET /moved", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/avatar.png", http.StatusFound) })
 	p.srv = httptest.NewServer(mux)
 	t.Cleanup(p.srv.Close)
 	return p
@@ -384,4 +391,77 @@ func TestOIDCIdentityBinding(t *testing.T) {
 	if w := signIn("alice", "sub-alice-new"); refused(w) {
 		t.Error("sign-in refused after the login was unbound")
 	}
+}
+
+// testPNG is a tiny valid PNG.
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// avatarOf fetches /avatar/{uid} with the session of a sign-in response.
+func avatarOf(t *testing.T, h http.Handler, signIn *httptest.ResponseRecorder, uid string) []byte {
+	t.Helper()
+	w := do(t, h, "GET", "/avatar/"+uid, signIn.Result().Cookies(), nil)
+	if w.Code != http.StatusOK {
+		return nil
+	}
+	return w.Body.Bytes()
+}
+
+// TestOIDCPictureAvatar: without a directory photo, the avatar comes from the
+// picture claim — downloaded only from the issuer's host or oidc.picture_hosts,
+// only when it is an image and not behind a redirect. A picture that cannot be
+// used leaves the avatar cached by an earlier sign-in in place.
+func TestOIDCPictureAvatar(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(testPNG(t)) }))
+	t.Cleanup(other.Close)
+
+	for _, tc := range []struct {
+		name    string
+		picture func(issuer string) string
+		hosts   []string
+		want    bool
+	}{
+		{name: "issuer host", picture: func(i string) string { return i + "/avatar.png" }, want: true},
+		{name: "other host", picture: func(string) string { return other.URL + "/x.png" }},
+		{name: "other host allowed", picture: func(string) string { return other.URL + "/x.png" }, hosts: []string{"127.0.0.1"}, want: true},
+		{name: "not an image", picture: func(i string) string { return i + "/page" }},
+		{name: "redirect", picture: func(i string) string { return i + "/moved" }},
+		{name: "not a URL", picture: func(string) string { return "avatar.png" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, h, idp := oidcServer(t, func(c *config.Config) { c.OIDC.PictureHosts = tc.hosts })
+			idp.claims = map[string]any{"preferred_username": "alice", "picture": tc.picture(idp.srv.URL)}
+			w := oidcLogin(t, h, idp, nil)
+			if _, _, _, ok := sessionOf(t, srv, w); !ok {
+				t.Fatalf("sign-in failed: %q", w.Header().Get("Location"))
+			}
+			got := avatarOf(t, h, w, "alice")
+			if tc.want && !bytes.Equal(got, testPNG(t)) {
+				t.Errorf("avatar = %d bytes, want the provider's picture", len(got))
+			}
+			if !tc.want && got != nil {
+				t.Errorf("avatar served (%d bytes), want none", len(got))
+			}
+		})
+	}
+
+	t.Run("unusable picture keeps the cached avatar", func(t *testing.T) {
+		srv, h, idp := oidcServer(t, nil)
+		idp.claims = map[string]any{"preferred_username": "alice", "picture": idp.srv.URL + "/avatar.png"}
+		oidcLogin(t, h, idp, nil)
+		idp.claims = map[string]any{"preferred_username": "alice", "name": "Alice Renamed", "picture": idp.srv.URL + "/page"}
+		w := oidcLogin(t, h, idp, nil)
+		if got := avatarOf(t, h, w, "alice"); !bytes.Equal(got, testPNG(t)) {
+			t.Errorf("avatar = %d bytes after an unusable picture, want the cached one", len(got))
+		}
+		if name, _, _, _, err := srv.store.UserProfileMeta("alice"); err != nil || name != "Alice Renamed" {
+			t.Errorf("name = %q (%v), want it refreshed all the same", name, err)
+		}
+	})
 }

@@ -233,6 +233,11 @@ type OIDC struct {
 	// AllowedGroups, when set, restricts OIDC sign-in to members of any of
 	// these groups.
 	AllowedGroups []string `yaml:"allowed_groups"`
+	// PictureHosts lists the hosts, besides the issuer's own, from which the
+	// avatar URL of the ID token's "picture" claim may be downloaded (e.g.
+	// "lh3.googleusercontent.com" for Google). The URL comes from the token,
+	// so the portal fetches only from hosts named here.
+	PictureHosts []string `yaml:"picture_hosts"`
 	// ButtonLabel is the text of the sign-in button (default "Sign in with SSO").
 	ButtonLabel string `yaml:"button_label"`
 }
